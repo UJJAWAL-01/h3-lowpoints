@@ -232,7 +232,7 @@ try {
 
   // ---------------------------------------------------------------- 9. wording
   R.check9 = await page.evaluate(() => {
-    const t = document.getElementById("panel-body").innerHTML;
+    const t = document.getElementById("storm-body").innerHTML;          // the Storm tab's result (phase 8)
     const need = ["depends only on the rain fallen so far", "NOAA Atlas 14's median pattern", "earliest it can fill", "No storm drains", "soaking away", "ground before the storm",
       "30 m elevation model", "Likely drained depressions fill like the rest", "16 exact steps", "evidence.html", 'data-act="disclaimer"'];
     return { missing: need.filter((s) => !t.includes(s)) };

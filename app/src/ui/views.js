@@ -8,7 +8,6 @@ import { WellsLayer } from "../map/wells.js";
 import { viewBox } from "../map/viewbox.js";
 
 const PITCH = 55;
-const LABEL = { flat: "Flat", columns: "Columns", wells: "Wells" };
 
 export function createViews({ map, client, state, toast, reduced, param, setParam, onChange }) {
   const wells = new WellsLayer();
@@ -87,8 +86,6 @@ export function createViews({ map, client, state, toast, reduced, param, setPara
       el.hidden = !t;
     }
     document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
-    const cyc = document.getElementById("view3d");
-    if (cyc) { cyc.title = cyc.ariaLabel = `View: ${LABEL[view]}. Click for ${LABEL[next()]}`; cyc.setAttribute("aria-pressed", String(is3D())); }
     compass();
   }
 

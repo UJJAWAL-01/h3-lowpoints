@@ -125,6 +125,7 @@ try {
   }
   await run("desktop_basemap_swap", { width: 1440, height: 900, hash: "#map=14.2/29.7604/-95.3698", act: async (page) => {
     const sel = await clickCentre(page);
+    await page.click("#tab-layers");                 // phase 8: the street map switch is in the Layers tab
     await page.click("#basemap");
     await new Promise((r) => setTimeout(r, 1500));
     await settle(page);

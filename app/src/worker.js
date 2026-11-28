@@ -22,7 +22,7 @@ const packs = new Map();                 // region -> {pack, derived}, in least-
 const pending = new Map();               // region -> promise (one request per pack at a time)
 
 const handlers = { init, national, overviewCells, regionsIn, pack, depression, findDepression, regionOf, example,
-  rarityAt, temporalAt, stormLevel, stormSummary, stormDepression, stormLines, waterMesh, wellMesh, nearestDepression };
+  rarityAt, temporalAt, stormLevel, stormSummary, stormDepression, stormLines, waterMesh, wellMesh, nearestDepression, cellAt };
 
 self.onmessage = async (e) => {
   const { id, type, args } = e.data;
@@ -345,6 +345,11 @@ async function example(region, lat, lon) {
 
 function regionOf(lat, lon) {
   return latLngToCell(lat, lon, 4);
+}
+
+// The H3 cell under the pointer, for the status bar
+function cellAt(lat, lon, res) {
+  return latLngToCell(lat, lon, res);
 }
 
 // ------------------------------------------------------------------ overflow path, across packs

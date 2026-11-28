@@ -51,6 +51,8 @@ export function createGuide(steps, { onEnd } = {}) {
     if (s.before) { try { await s.before(); } catch { /* the step still shows */ } }
     if (i !== k) return;
     card.classList.remove("busy");
+    const el = s.target ? s.target() : null;          // a control inside a scrolled sidebar: bring it into view first
+    if (el instanceof Element && el.closest(".panes")) el.scrollIntoView({ block: "nearest" });
     const order = visible(), n = order.indexOf(k) + 1;
     card.innerHTML = `<div class="guide-head"><span class="label">Guide · ${n} of ${order.length}</span>
         <button class="guide-x" data-g="skip" aria-label="Close the guide">Skip</button></div>

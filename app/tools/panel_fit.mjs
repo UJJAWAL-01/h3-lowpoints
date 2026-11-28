@@ -59,7 +59,7 @@ try {
     await sleep(1500);
     await check("rain simulator");
     report.cases.push({ w, what: "storm bar", ...(await page.evaluate(measure, "#storm")) });
-    await page.evaluate(() => document.querySelector('[data-act="storm-close"]').click());
+    await page.evaluate(() => document.querySelector('[data-st="close"]').click());
     await sleep(800);
     const pick = await page.evaluate(async () => {
       const L = window.__lowpoints;

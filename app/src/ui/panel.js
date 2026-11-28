@@ -13,7 +13,7 @@ const both = (x) => `${f.esc(x.main)}${x.alt ? ` <small>${f.esc(x.alt)}</small>`
 const inline = (x) => `${f.esc(x.main)}${x.alt ? ` (${f.esc(x.alt)})` : ""}`;
 const CLOSE = `<button class="close" data-act="close" aria-label="Close details"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6"/></svg></button>`;
 
-export function intro(nat, mode, res, heightNote = "", earth = false, show = "all", colour = "depth") {
+export function intro(nat, mode, res, heightNote = "") {
   const n = nat
     ? `<div class="stats" role="list">
         <div role="listitem"><span class="label">Depressions</span><span class="v">${f.int(nat.depressions)}</span></div>
@@ -29,16 +29,12 @@ export function intro(nat, mode, res, heightNote = "", earth = false, show = "al
     : "Zoom in, or find a place, to see single depressions. Click a hexagon for its numbers.";
   return `<h1>Where rain <em>water collects</em></h1>
     <p class="lede">Every closed depression on land in the lower 48 US states: low ground that water flows into but not out of.</p>
-    <p class="notice">For exploration and learning only. Not a flood map, forecast or advice. <button class="btn link" data-act="disclaimer">Disclaimer</button></p>
     ${n}
-    ${colour === "depth" || earth ? legendHtml(res === 10 ? "depth" : "share", f.units.us, res === 10 && earth ? EARTH : undefined) : evidenceLegendHtml(colour, res < 8)}
-    ${colourControl(colour, earth)}
     ${heightNote ? `<p class="note"><strong>3D:</strong> ${f.esc(heightNote)}</p>` : ""}
     <p class="note">${hint}</p>
     ${mode === "detail" ? '<div class="row"><button class="btn primary" data-act="storm-open">Run a storm here</button></div>' : ''}
     <div class="tour-offer"><span class="label">Take a tour</span><p class="note">The app runs itself through every feature, in about 3 minutes.</p>
       <div class="row"><button class="btn" data-act="tour" data-k="nyc">New York City</button><button class="btn" data-act="tour" data-k="austin">Austin</button></div></div>
-    ${showControl(show)}
     ${source("cell")}
     ${foot()}`;
 }
@@ -200,27 +196,19 @@ export function failed(msg) {
     <div class="row"><button class="btn" data-act="retry">Try again</button></div>`;
 }
 
-// Show all depressions, or hide those likely drained (applies at street and city scale)
-function showControl(show) {
-  return `<div class="show"><span class="label">Show</span>
-    <div class="seg" role="group" aria-label="Which depressions to show">
-      <button data-act="show-all" aria-pressed="${show === "all"}">All depressions</button>
-      <button data-act="show-undrained" aria-pressed="${show === "undrained"}">Hide likely drained</button>
-      <button data-act="show-ab" aria-pressed="${show === "ab"}">Grade A or B only</button></div>
-    <p class="note">Likely drained: a mapped stream, ditch or canal within 30 m of the lowest point, a major road within 30 m of
-      where it overflows, or a road cut or underpass (lowest point on a major road). Grade A or B: deeper than the terrain's
-      error, or seen wet, with no road-dam or bridge flag (depressions without evidence are hidden). Applies at city and
-      street scale; the country summaries count every depression.</p></div>`;
+// The note under Colour by (Layers tab): where each shading comes from, and what it is not
+export function colourNote(colour, earth) {
+  return `${earth && colour !== "depth" ? "The 3D views keep the depth colours; switch to Flat to see this shading. " : ""}Seen wet: Landsat, 1984-2021 (JRC Global
+    Surface Water). Seen flooded: radar flood maps, a sample of 394 scenes, 2015-2025 (Copernicus GFM). Grade: fixed checks, not a
+    validated probability. Zoomed out, the share of each hexagon's depressions.`;
 }
 
-// Shade by depth, or by what satellites saw (dataset 0.4)
-function colourControl(colour, earth) {
-  const b = (k, l) => `<button data-act="colour-${k}" aria-pressed="${colour === k}">${l}</button>`;
-  return `<div class="show"><span class="label">Colour by</span>
-    <div class="seg" role="group" aria-label="What the hexagons are shaded by">${b("depth", "Depth")}${b("wet", "Seen wet")}${b("flooded", "Seen flooded")}${b("grade", "Grade")}</div>
-    <p class="note">${earth && colour !== "depth" ? "The 3D views keep the depth colours; switch to Flat to see this shading. " : ""}Seen wet: Landsat, 1984-2021 (JRC Global
-      Surface Water). Seen flooded: radar flood maps, a sample of 394 scenes, 2015-2025 (Copernicus GFM). Grade: fixed checks, not a
-      validated probability. Zoomed out, the share of each hexagon's depressions.</p></div>`;
+// The legend card on the map: what the hexagons' colours mean now (or the storm's water)
+export function mapLegend({ res, colour, earth, storm }) {
+  if (storm) return waterLegend(res, f.units.us);
+  return colour === "depth" || earth
+    ? legendHtml(res === 10 ? "depth" : "share", f.units.us, res === 10 && earth ? EARTH : undefined)
+    : evidenceLegendHtml(colour, res < 8);
 }
 
 // ------------------------------------------------------------------ the rain simulator
@@ -230,9 +218,9 @@ function colourControl(colour, earth) {
 
 export function stormResult(c) {
   const sm = c.summary;
-  if (!sm) return `<div class="kicker"><span class="label">Rain simulator</span>${STORM_CLOSE}</div><p class="muted">Running the storm…</p>`;
+  if (!sm) return `<div class="kicker"><span class="label">Result · this view</span></div><p class="muted">Running the storm…</p>`;
   if (!sm.depressions) {
-    return `<div class="kicker"><span class="label">Rain simulator · this view</span>${STORM_CLOSE}</div>
+    return `<div class="kicker"><span class="label">Result · this view</span></div>
       <p class="say">No depressions have their lowest point in this view${c.show === "undrained" ? " (likely drained ones are hidden)" : ""}. Move the map or zoom out a little.</p>
       ${assumptions(c)}`;
   }
@@ -240,10 +228,10 @@ export function stormResult(c) {
     const why = c.storm.kind === "rarity" && !Number.isFinite(sm.rainMax)
       ? "NOAA Atlas 14, which gives the storm's depth, does not cover this place (Washington and Oregon). Choose the storm by how much rain instead."
       : "land cover or soil is missing upstream of them, so their runoff cannot be worked out.";
-    return `<div class="kicker"><span class="label">Rain simulator · this view</span>${STORM_CLOSE}</div>
+    return `<div class="kicker"><span class="label">Result · this view</span></div>
       <h2>${f.esc(cap(stormWordsShort(c)))}</h2>
       <p class="say">Not known for the ${f.int(sm.depressions)} depressions in this view: ${why}</p>
-      ${assumptions(c)}${showControl(c.show)}${source("storm")}`;
+      ${assumptions(c)}${source("storm")}`;
   }
   const end = sm.byStep[STEPS - 1];
   const rng = ["dry", "average", "wet"].filter((g) => sm.range[g]).map((g) => `<dt>${GROUND[g]} ground before${g === c.storm.condition ? " <small>(chosen)</small>" : ""}</dt><dd>${f.int(sm.range[g].fill)} full · ${f.int(sm.range[g].overflow)} overflow</dd>`).join("");
@@ -251,7 +239,7 @@ export function stormResult(c) {
     `<li><button class="btn link" data-act="open-dep" data-r="${f.esc(x.region)}" data-i="${x.i}">Holds ${f.esc(f.volume(x.volume).main)}</button>
       <small>full by ${x.step + 1} of 16 parts of the storm</small></li>`).join("")}</ol></div>` : "";
   const t = at(sm, c.step);
-  return `<div class="kicker"><span class="label">Rain simulator · this view</span>${STORM_CLOSE}</div>
+  return `<div class="kicker"><span class="label">Result · this view</span></div>
     <h2>${f.esc(cap(stormWordsShort(c)))}</h2>
     <p class="say" data-sv="sentence">${sentence(c, c.step)}</p>
     ${c.readout ? `<p class="note phone-only">${c.readout}</p>` : ""}
@@ -269,10 +257,8 @@ export function stormResult(c) {
     </dl>
     ${rng ? `<div class="range"><span class="label">At the end, by the ground before the storm</span><dl class="facts">${rng}</dl></div>` : ""}
     ${firsts}
-    ${waterLegend(c.res, f.units.us)}
     ${pythonRow(sm.box)}
     ${assumptions(c)}
-    ${showControl(c.show)}
     ${source("storm")}`;
 }
 
@@ -284,7 +270,6 @@ function pythonRow(box) {
     ? `<p class="note">Zoom in to a view less than about 20 km across for the Python code that recomputes this storm.</p>`
     : `<div class="row"><button class="btn" data-act="python-storm">Do this in Python</button></div>`;
 }
-const STORM_CLOSE = `<button class="close" data-act="storm-close" aria-label="Close the rain simulator"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6"/></svg></button>`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const NONE = { fill: 0, overflow: 0, holdWater: 0, wetAreaM2: 0, heldM3: 0 };
 const at = (sm, step) => (step < 0 ? NONE : sm.byStep[step]);

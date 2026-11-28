@@ -100,7 +100,7 @@ try {
     page_[k] = await page.evaluate((k) => ({ colour: window.__lowpoints.state.colour,
       link: new URLSearchParams(location.hash.slice(1)).get("colour"),
       pressed: document.querySelector(`[data-act="colour-${k}"]`)?.getAttribute("aria-pressed"),
-      legend: document.querySelector("#panel-body .legend .label")?.textContent || "" }), k);
+      legend: document.querySelector("#legend .label")?.textContent || "" }), k);
     if (k !== "depth") await page.screenshot({ path: join(outDir, `colour_${k}.png`) });
   }
   const fc = cases.find((c) => c.group === "flooded");

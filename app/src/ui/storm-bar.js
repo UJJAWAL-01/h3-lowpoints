@@ -85,7 +85,9 @@ export function stormWords(storm) {
 export const fallen = (total, s) => (total * (s + 1)) / STEPS;
 
 export function createStormBar({ map, client, state, views, toast, reduced, param, setParam, isDetail, onChange, onDetail }) {
-  const el = document.getElementById("storm");
+  // the settings live in the sidebar's Storm tab; the timeline (play, slider, clock) on the map
+  const set = document.getElementById("storm-settings"), el = document.getElementById("storm");
+  const both = [set, el];
   let storm = null, step = STEPS - 1, playing = false, frame = 0;
   let pos = STEPS - 1;                       // the playhead, -1 .. 15, fractional while it moves
   let timing = null, tau = 1;                // NOAA timing at the view centre; time share of the storm
@@ -248,9 +250,7 @@ export function createStormBar({ map, client, state, views, toast, reduced, para
   // ---------------------------------------------------------------- opening, choosing
   function openBar(s = null, at = null) {
     open = true;
-    el.hidden = false;
     document.body.classList.add("storm-open");
-    document.getElementById("rain")?.setAttribute("aria-pressed", "true");
     storm = s || storm || { ...DEFAULT_STORM };
     step = at == null ? STEPS - 1 : at;
     pos = step;
@@ -265,7 +265,7 @@ export function createStormBar({ map, client, state, views, toast, reduced, para
     storm = null; summary = null; lines = null; readout = null;
     el.hidden = true;
     document.body.classList.remove("storm-open");
-    document.getElementById("rain")?.setAttribute("aria-pressed", "false");
+    idle();
     for (const k of ["s", "g", "t"]) setParam(k, null);
     if (map.getSource("storm-lines")) map.getSource("storm-lines").setData({ type: "FeatureCollection", features: [] });
     views.setStorm(null);
@@ -305,22 +305,33 @@ export function createStormBar({ map, client, state, views, toast, reduced, para
   // The card is rebuilt only when its controls change (another storm, kind, units, timing or
   // not); otherwise its quick picks, readout and timeline are written in place, so moving the map
   // while a storm plays never replaces the Play button or the slider under the visitor's hand.
-  function setHtml(html) {
-    if (el.dataset.skel === html) return false;
-    el.dataset.skel = html;
-    el.innerHTML = html;
+  function setHtml(html, into = el) {
+    if (into.dataset.skel === html) return false;
+    into.dataset.skel = html;
+    into.innerHTML = html;
     return true;
+  }
+
+  // closed: what the Storm tab says before a storm runs
+  function idle() {
+    setHtml(`<div class="storm-head"><h2 class="label">Rain simulator</h2></div>
+      <p class="storm-far">Run a storm on the depressions in view: choose it by how rare it is (NOAA Atlas 14 for each place) or by how much rain falls, how long it lasts and how wet the ground was before. Play shows them fill and overflow.</p>
+      <div class="row"><button class="btn primary" data-st="start">Run a storm</button></div>`, set);
+    setHtml("", el);
   }
 
   function renderBar() {
     if (!open) return;
     if (!detail()) {
-      setHtml(`<div class="storm-head"><span class="label">Rain simulator</span>${closeBtn()}</div>
+      setHtml(`<div class="storm-head"><h2 class="label">Rain simulator</h2>${closeBtn()}</div>
         <p class="storm-far">Storms run on single depressions. Zoom in to a city to run one.</p>
-        <div class="row"><button class="btn primary" data-st="zoom">Zoom in here</button></div>`);
+        <div class="row"><button class="btn primary" data-st="zoom">Zoom in here</button></div>`, set);
+      setHtml("", el);
+      el.hidden = true;
       measure();
       return;
     }
+    el.hidden = false;
     const s = storm, rare = s.kind === "rarity";
     const yearOpts = YEARS.map((y) => `<option value="${y}"${y === s.years ? " selected" : ""}>${f.int(y)}-year</option>`).join("");
     const hourOpts = HOURS.map((h) => `<option value="${h}"${h === s.hours ? " selected" : ""}>${h} hour${h === 1 ? "" : "s"}</option>`).join("");
@@ -331,32 +342,33 @@ export function createStormBar({ map, client, state, views, toast, reduced, para
         const on = rare && s.years === y && s.hours === 24;
         return `<button data-pick="${y}" aria-pressed="${on}" title="NOAA Atlas 14 at the centre of the view">${y}-yr 24 h <small>${f.esc(f.rain(d).main)}</small></button>`;
       }).join("") : "";
-    const built = setHtml(`<div class="storm-head"><span class="label" id="storm-label">Rain simulator</span>${closeBtn()}</div>
+    const built = setHtml(`<div class="storm-head"><h2 class="label" id="storm-label">Rain simulator</h2>${closeBtn()}</div>
       <div class="storm-row">
-        <div class="seg" role="group" aria-label="Choose the storm by">
+        <div class="seg wide kinds" role="group" aria-label="Choose the storm by">
           <button data-kind="rarity" aria-pressed="${rare}">How rare</button><button data-kind="amount" aria-pressed="${!rare}">How much</button></div>
-        ${rare ? `<label class="field"><span class="visually-hidden">Return period</span><select data-f="years">${yearOpts}</select></label>`
-    : `<label class="field amount"><span class="visually-hidden">Rain (${unit})</span><input data-f="amount" type="number" inputmode="decimal" min="0" step="${us() ? 0.1 : 1}"
-          value="${amountIn(s.mm)}" aria-describedby="storm-amount-note"><span class="unit">${unit}</span></label>`}
-        <label class="field"><span class="visually-hidden">Duration</span><select data-f="hours">${hourOpts}</select></label>
-        <div class="seg" role="group" aria-label="Ground before the storm">${GROUNDS.map((g) =>
-    `<button data-ground="${g}" aria-pressed="${g === s.condition}" title="${groundTitle(g)}">${GROUND_LABEL[g]}</button>`).join("")}</div>
+        ${rare ? `<label class="field"><span class="fl">Return period</span><select data-f="years">${yearOpts}</select></label>`
+    : `<label class="field amount"><span class="fl">Rain (${unit})</span><span class="in"><input data-f="amount" type="number" inputmode="decimal" min="0" step="${us() ? 0.1 : 1}"
+          value="${amountIn(s.mm)}" aria-describedby="storm-amount-note"><span class="unit">${unit}</span></span></label>`}
+        <label class="field"><span class="fl">Duration</span><select data-f="hours">${hourOpts}</select></label>
+        <div class="ground"><span class="fl" id="ground-label">Ground before the storm</span>
+          <div class="seg wide" role="group" aria-labelledby="ground-label">${GROUNDS.map((g) =>
+    `<button data-ground="${g}" aria-pressed="${g === s.condition}" title="${groundTitle(g)}">${GROUND_LABEL[g]}</button>`).join("")}</div></div>
       </div>
       <div class="storm-picks"></div>
-      <p class="storm-readout" id="storm-amount-note"></p>
-      <div class="storm-time">
+      <p class="storm-readout" id="storm-amount-note"></p>`, set);
+    const builtTime = setHtml(`<div class="storm-time">
         <button class="btn primary play" data-st="play">Play</button>
         ${timed() ? `<input type="range" min="0" max="1000" step="1" data-f="time" aria-label="Time into the storm">`
     : `<input type="range" min="0" max="${STEPS}" step="0.01" data-f="step" aria-label="Rain fallen so far, in sixteenths of the storm">`}
         <span class="storm-now" aria-live="off"></span>
-      </div>`);
-    const pk = el.querySelector(".storm-picks"), rd = el.querySelector(".storm-readout");
+      </div>`, el);
+    const pk = set.querySelector(".storm-picks"), rd = set.querySelector(".storm-readout");
     const ph = picksHtml ? `<span class="label">Here</span>${picksHtml}` : "";
     if (pk && pk.dataset.html !== ph) { pk.dataset.html = ph; pk.innerHTML = ph; pk.hidden = !ph; }
     const rt = readoutText();
     if (rd && rd.dataset.html !== rt) { rd.dataset.html = rt; rd.innerHTML = rt; }
     renderTimeline();
-    if (built) measure();
+    if (built || builtTime) measure();
   }
 
   const closeBtn = () => `<button class="close" data-st="close" aria-label="Close the rain simulator"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6"/></svg></button>`;
@@ -406,17 +418,20 @@ export function createStormBar({ map, client, state, views, toast, reduced, para
   }
 
   // ---------------------------------------------------------------- events
-  el.addEventListener("click", (e) => {
+  const on = (type, fn) => both.forEach((x) => x.addEventListener(type, fn));
+  on("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.st === "close") close();
+    if (b.dataset.st === "start") openBar();
+    else if (!storm) return;
+    else if (b.dataset.st === "close") close();
     else if (b.dataset.st === "zoom") onDetail();
     else if (b.dataset.st === "play") playing ? stop() : play();
     else if (b.dataset.kind && b.dataset.kind !== storm.kind) choose({ kind: b.dataset.kind });
     else if (b.dataset.ground && b.dataset.ground !== storm.condition) choose({ condition: b.dataset.ground });
     else if (b.dataset.pick) choose({ kind: "rarity", years: Number(b.dataset.pick), hours: 24 });
   });
-  el.addEventListener("change", (e) => {
+  on("change", (e) => {
     const t = e.target;
     if (t.dataset.f === "years") choose({ years: Number(t.value) });
     else if (t.dataset.f === "hours") choose({ hours: Number(t.value) });
@@ -427,22 +442,22 @@ export function createStormBar({ map, client, state, views, toast, reduced, para
       choose({ mm: Math.round(mm * 10) / 10 });
     }
   });
-  el.addEventListener("input", (e) => {
+  on("input", (e) => {
     if (e.target.dataset.f === "step") { cancelAnimationFrame(easeFrame); moveTo(Number(e.target.value) - 1); }
     else if (e.target.dataset.f === "time") { cancelAnimationFrame(easeFrame); const t = Number(e.target.value) / 1000; moveTo(posOf(t), { t }); }
   });
   // let go: ease to the nearest exact step (so a paused map shows a computed state, not a blend)
   // in hours the slider stays where it is let go (an exact step can be hours away early in a storm,
   // when little rain falls; the figures are those of the last exact step reached)
-  el.addEventListener("change", (e) => { if (e.target.dataset.f === "step") easeTo(Math.round(pos)); else if (e.target.dataset.f === "time") writeLink(); });
-  el.addEventListener("keydown", (e) => {
+  on("change", (e) => { if (e.target.dataset.f === "step") easeTo(Math.round(pos)); else if (e.target.dataset.f === "time") writeLink(); });
+  on("keydown", (e) => {
     const r = e.target.dataset?.f === "step" || e.target.dataset?.f === "time";
     if (!r || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) return;
     e.preventDefault();                                       // keys move by whole exact steps
     const k = { Home: -1, End: STEPS - 1 }[e.key] ?? step + (["ArrowLeft", "ArrowDown", "PageDown"].includes(e.key) ? -1 : 1) * (e.key.startsWith("Page") ? 4 : 1);
     easeTo(Math.max(-1, Math.min(STEPS - 1, k)), 160);
   });
-  el.addEventListener("keydown", (e) => {
+  on("keydown", (e) => {
     if (e.key === " " && e.target === el.querySelector('[data-f="step"]')) { e.preventDefault(); playing ? stop() : play(); }
   });
 
@@ -467,6 +482,8 @@ export function createStormBar({ map, client, state, views, toast, reduced, para
     if (p.storm) openBar(p.storm, p.step);
     else if (p.bad) for (const k of ["s", "g", "t"]) setParam(k, null);
   }
+
+  idle();
 
   return {
     open: openBar, close, play, stop, setStep, afterRefresh, fromLink, renderBar,

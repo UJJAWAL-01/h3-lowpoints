@@ -47,7 +47,8 @@ async function settle(page) {
 
 const health = (page) => page.evaluate(() => {
   const L = window.__lowpoints, b = L.stormBar, v = L.views, w = v.water, res = L.state.res;
-  const panel = document.getElementById("panel-body").innerText, bar = document.getElementById("storm").innerText;
+  const panel = `${document.getElementById("storm-body").innerText} ${document.getElementById("panel-body").innerText}`,
+    bar = `${document.getElementById("storm-settings").innerText} ${document.getElementById("storm").innerText}`;
   const out = { active: b.active, playing: b.playing, res, view: v.effective, problems: [] };
   if (/NaN|undefined|Infinity/.test(panel)) out.problems.push("panel shows NaN/undefined");
   if (/NaN|undefined|-\d+ min/.test(bar)) out.problems.push("bar shows NaN/undefined/negative");
@@ -161,7 +162,7 @@ try {
     for (let k = 0; k < 18; k++) {
       await play(page);
       const a = k % 3;
-      if (a === 0) await page.click("#basemap");
+      if (a === 0) { await page.click("#tab-layers"); await page.click("#basemap"); }      // phase 8: the switch is in the Layers tab
       else if (a === 1) await page.click("#units");
       else await page.evaluate((on) => document.querySelector(`[data-act="${on ? "show-undrained" : "show-all"}"]`)?.click(), k % 2 === 0);
       await sleep(400 + rand() * 600);

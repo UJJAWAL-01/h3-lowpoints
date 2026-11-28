@@ -8,10 +8,32 @@ search runs on your device, so nothing you type is sent anywhere.
 It is for exploring and learning. It is **not a flood map, forecast or warning**, and not advice
 of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the app.
 
+## The layout
+
+- **The sidebar** (on the left; on a phone, a sheet that slides up from the bottom) has the name, the
+  place search and three tabs:
+  - **Layers**: what the map shows. Colour by (depth, seen wet, seen flooded, grade), which
+    depressions to show (all, hide likely drained, grade A or B only), the level, the view (flat,
+    columns, wells), the quiet or detailed street map, and the flood reports.
+  - **Storm**: the rain simulator's settings and its result for the view.
+  - **Details**: the selected depression or hexagon. With nothing selected: the national figures,
+    the tours and the links. A dot on the tab marks a selection.
+
+  The line "For exploration only. Not a flood map, forecast or advice." stays at the foot of the
+  sidebar, with the disclaimer. At its top, **m** / **ft** switches the units, **Guide** opens the
+  guide and **About** has the sources, method, evidence and disclaimer.
+- **On the map**: zoom, north up (shown when the map is tilted or turned), your location and the whole country, top right;
+  the legend for the colours shown now, bottom left; while a storm runs, its timeline and Play
+  button along the bottom.
+- **The status bar** (computers only), along the bottom: the latitude and longitude under the
+  pointer (or of the map's centre), the H3 cell there at the level drawn, the zoom, a scale and the
+  credits.
+
 ## What the map shows
 
 The map is drawn on [H3](concepts.md) hexagons. The level (H3 resolution) follows the zoom, or you
-choose it with the Detail buttons.
+choose it under Level in the Layers tab: Auto, Country (levels 4 to 6, chosen by the zoom), Region
+(8), City (9) or Street (10).
 
 | Levels | Each hexagon shows |
 |---|---|
@@ -39,7 +61,7 @@ collected it) and are drawn pale. The 3D views keep the depth colours.
 
 ## A depression
 
-Click a hexagon to open its depression. The panel gives, in plain words first:
+Click a hexagon to open its depression. The Details tab gives, in plain words first:
 
 | Item | Meaning |
 |---|---|
@@ -85,8 +107,9 @@ sets north up and flat again.
 
 ## The rain simulator
 
-Open it with the raindrop button or "Run a storm here". It opens with this place's 10-year
-24-hour storm and runs it at once.
+Open it with the Storm tab (or "Run a storm here" in the Details tab). It opens with this place's
+10-year 24-hour storm and runs it at once. The settings are in the tab, with the result for the
+view under them; the timeline and Play run along the bottom of the map.
 
 ### Choosing a storm
 
@@ -183,12 +206,12 @@ lines appear from each depression in view that overflows, at the step its overfl
 
 ## Feedback
 
-**Send feedback**, at the foot of the panel, opens a new issue on the library's GitHub page (it needs a
+**Send feedback**, at the foot of the Details tab when nothing is selected, opens a new issue on the library's GitHub page (it needs a
 GitHub account).
 
 ## Tours
 
-**Take a tour** (on the opening panel, in the first-visit invitation, or the link `#tour=nyc` /
+**Take a tour** (in the Details tab when nothing is selected, in the first-visit invitation, or the link `#tour=nyc` /
 `#tour=austin`) runs the explorer by itself through New York City or Austin, in 12 chapters:
 the country, finding a place, the levels, basemaps and units, one depression and where its water
 goes, roads and drains, a storm played hour by hour, a storm by amount on dry ground, Wells in 3D,
@@ -207,7 +230,7 @@ caption and every control.
 
 ## Flood reports
 
-The flood-reports button (three dots, in the tools) shows the 311 flood reports of one real storm
+The **Flood reports (311)** switch (Layers tab, under Map) shows the 311 flood reports of one real storm
 in each of two cities, over the map: New York City on 29 September 2023 (913 reports) and Austin on
 30 October 2015 (203). They are the requests in the street-flooding categories the studies used,
 on that day, inside the city limits, with repeats at one place on one day counted once and

@@ -51,7 +51,7 @@ async function visit(browser, i, { blockHF = false } = {}) {
     await page.evaluate(([la, lo]) => window.__lowpoints.map.jumpTo({ center: [lo, la], zoom: 15.2 }), [lat, lon]);
     await sleep(500); await ready(); t.street = Date.now() - start;
     await page.click("#rain");
-    await page.waitForFunction(() => document.querySelector("[data-sv=fill]") || /Not known|No depressions/.test(document.getElementById("panel-body").innerText), { timeout: 180000, polling: 250 });
+    await page.waitForFunction(() => document.querySelector("[data-sv=fill]") || /Not known|No depressions/.test(document.getElementById("storm-body").innerText), { timeout: 180000, polling: 250 });
     t.storm = Date.now() - start;
     const dep = await page.$('[data-act="open-dep"]');
     if (dep) { await dep.click(); await page.waitForFunction(() => document.querySelector("[data-gauge-body]"), { timeout: 120000, polling: 250 }); t.depression = Date.now() - start; }

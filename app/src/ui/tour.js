@@ -32,6 +32,7 @@ const READ_WORD = 250, READ_LEAD = 600;              // a caption stays up for 2
 
 export function createTour(ctx) {
   const { map, state, stormBar, views, openLink, clearSelection, setShow, openAbout, openPython, reduced, $ } = ctx;
+  const showTab = (k) => ctx.showTab?.(k);            // controls live in the sidebar's tabs: show the one pressed next
   let tour = null, key = null, chapter = 0, token = 0, paused = false, film = false, ui = null, pointer = null, reportsOn = false;
   let shownAt = 0, needed = 0, pausedAt = 0;         // the caption on screen: when it appeared, how long it needs
 
@@ -208,6 +209,7 @@ export function createTour(ctx) {
       await fly({ center: [d.lon, d.lat], zoom: 15.4, duration: 3000 }, t);
       await read(t);
       caption("Your map, your units", "Switch the street map between detailed and quiet, and the units between metres and feet.");
+      showTab("layers");
       await press($("basemap"), t); await wait(900, t); await press($("basemap"), t);
       await press($("units"), t); await wait(800, t); await press($("units"), t);
       await read(t);
@@ -231,6 +233,7 @@ export function createTour(ctx) {
       caption("Roads and drains", `${cut ? "This hollow runs along a major road: a road cut or underpass" : "This hollow lies on a major road"}. Storm drains usually empty these, but drains are not in the elevation data, so the map flags them.`);
       await read(t);
       caption("Hide likely drained", "One click takes likely drained depressions off the map: those beside a stream, ditch or canal, or on a major road.");
+      showTab("layers");
       await press(sel('[data-act="show-undrained"]'), t); await wait(1800, t); await loaded(t);
       await read(t);
       await press(sel('[data-act="show-all"]'), t);
@@ -250,7 +253,7 @@ export function createTour(ctx) {
       await waitFor(() => !stormBar.playing, t, 30000);
       await read(t);
       const end = stormBar.summary.byStep[stormBar.summary.byStep.length - 1];
-      caption("What the storm did", `By the end, ${f.int(end.fill)} of the ${f.int(stormBar.summary.depressions)} depressions in view are full and ${f.int(end.overflow)} overflow. The panel lists which filled first.`);
+      caption("What the storm did", `By the end, ${f.int(end.fill)} of the ${f.int(stormBar.summary.depressions)} depressions in view are full and ${f.int(end.overflow)} overflow. The Storm tab lists which filled first.`);
       await read(t);
       await openDep("depression", t);
       await waitFor(() => sel("[data-gauge-body]") && !/Running/.test(sel(".gauge").innerText), t, 30000);
@@ -263,6 +266,7 @@ export function createTour(ctx) {
     async (t) => {                                   // 7 your own storm
       await calm(t); if (state.view !== "intro") clearSelection();
       if (!stormBar.active) await press($("rain"), t);
+      else showTab("storm");
       await waitFor(() => sel('[data-kind="amount"]'), t);
       caption("Your own storm", "Or choose how much rain falls and for how long, and how wet the ground was before.");
       await press(sel('[data-kind="amount"]'), t);
@@ -280,8 +284,9 @@ export function createTour(ctx) {
     async (t) => {                                   // 8 3D: Wells (a phone's one button cycles the views, so go straight there)
       await calm(t);
       caption("See it in 3D", "Wells sink each depression below the street, so you look down into the hollows the water fills. Depths are exaggerated, and the map says by how much.");
+      showTab("layers");
       const b = seen('[data-view="wells"]');
-      if (b) await press(b, t); else { await point($("view3d"), t); views.set("wells"); }
+      if (b) await press(b, t); else views.set("wells");
       await ease({ zoom: 15.4, pitch: 62, bearing: -25, duration: 2500 }, t);
       await loaded(t);
       await ease({ bearing: 30, duration: 6000 }, t);

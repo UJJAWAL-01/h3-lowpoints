@@ -34,7 +34,7 @@ try {
     if (view === "flat") {
       await page.click("#rain");
       try { await page.waitForFunction(() => document.querySelector("[data-sv=fill]"), { timeout: 30000, polling: 300 }); }
-      catch (e) { await shot("fail"); report.fail = { panel: await page.evaluate(() => document.getElementById("panel-body").innerText.slice(0, 600)), bar: await page.evaluate(() => document.getElementById("storm").innerText), hash: await page.evaluate(() => location.hash) }; throw e; }
+      catch (e) { await shot("fail"); report.fail = { panel: await page.evaluate(() => document.getElementById("storm-body").innerText.slice(0, 600)), bar: await page.evaluate(() => document.getElementById("storm").innerText), hash: await page.evaluate(() => location.hash) }; throw e; }
     }
     await sleep(1500);
     await shot(`${view}_end`);
@@ -75,13 +75,13 @@ try {
   report.amount = await page.evaluate(() => document.querySelector(".storm-readout").innerText);
   await shot("amount");
   await page.goto("about:blank"); await page.goto(`${base}#map=14.5/47.6062/-122.3321&s=r.100.24`, { waitUntil: "domcontentloaded" }); await ready(); await sleep(4000);
-  report.seattle = await page.evaluate(() => ({ bar: document.querySelector(".storm-readout")?.innerText, panel: document.getElementById("panel-body").innerText.slice(0, 400) }));
+  report.seattle = await page.evaluate(() => ({ bar: document.querySelector(".storm-readout")?.innerText, panel: document.getElementById("storm-body").innerText.slice(0, 400) }));
   await shot("seattle");
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await page.goto("about:blank"); await page.goto(`${base}#map=15/29.7604/-95.3698&s=r.10.24&t=8`, { waitUntil: "domcontentloaded" }); await ready(); await sleep(4000);
   await shot("phone");
   report.phoneHash = await page.evaluate(() => location.hash);
-  report.panel = await page.evaluate(() => document.getElementById("panel-body").innerText.slice(0, 900));
+  report.panel = await page.evaluate(() => document.getElementById("storm-body").innerText.slice(0, 900));
   report.bar = await page.evaluate(() => document.getElementById("storm").innerText);
   report.hash = await page.evaluate(() => location.hash);
 } catch (e) { report.errors.push("test: " + e.message); } finally {

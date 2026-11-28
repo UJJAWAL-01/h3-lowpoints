@@ -5,7 +5,7 @@ import { PMTiles, Protocol } from "pmtiles";
 import { AUTO_LEVELS, BASEMAP_URL, DETAIL_LEVELS, DETAIL_ZOOM, HOME, LOCAL, MAX_REGION_SOURCES, OVERVIEW_LEVELS, VERSION, packHosts } from "./config.js";
 import { DataClient } from "./data/client.js";
 import { RedirectSource } from "./data/redirects.js";
-import { addBaseLayers, addPackLayers, empty, removePackLayers, setColour as paintColour, setVisible } from "./map/layers.js";
+import { EVIDENCE, INK, addBaseLayers, addPackLayers, empty, removePackLayers, setColour as paintColour, setVisible } from "./map/layers.js";
 import { basemapStyle, swapBasemap } from "./map/style.js";
 import { viewBox } from "./map/viewbox.js";
 import { createGuide, seenGuide } from "./ui/guide.js";
@@ -26,7 +26,7 @@ const isDetail = (res) => res >= 8;
 const autoRes = (z) => AUTO_LEVELS.find((l) => z < l.below).res;
 
 const state = {
-  pinned: null,            // a level the visitor chose, or null for Auto
+  pinned: null,            // a level the visitor chose (8, 9, 10 or "country": levels 4-6 by zoom), or null for Auto
   res: null,               // level drawn now
   overviewKey: null,       // what the overview source holds
   regions: new Map(),      // region -> level drawn for it
@@ -87,11 +87,9 @@ const map = new maplibregl.Map({
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 const views = createViews({ map, client, state, toast, reduced, param, setParam,
-  onChange: () => { if (state.view === "intro") renderPanel(); } });
+  onChange: () => { renderLegend(); renderLayersState(); if (state.view === "intro") renderPanel(); } });
 const stormBar = createStormBar({ map, client, state, views, toast, reduced, param, setParam, isDetail,
   onDetail: () => map.easeTo({ zoom: Math.max(map.getZoom(), DETAIL_ZOOM + 1.5), duration: reduced() ? 0 : 900 }) });
-const scale = new maplibregl.ScaleControl({ maxWidth: 110, unit: f.units.us ? "imperial" : "metric" });
-map.addControl(scale, "bottom-left");
 
 let basemapWarned = false;
 map.on("error", (e) => {
@@ -122,6 +120,7 @@ async function start() {
   const sel = param("d");
   if (sel) openFromLink(sel);
   stormBar.fromLink();
+  if (stormBar.active && !sel) showTab("storm");
   const t = param("tour");
   if (TOURS[t]) { setParam("tour", null); tour.start(t, { film: param("film") === "1" }); }
 }
@@ -139,7 +138,7 @@ map.on("zoom", () => {
 
 function targetRes() {
   const auto = autoRes(map.getZoom());
-  if (state.pinned != null && isDetail(state.pinned) === isDetail(auto)) return state.pinned;
+  if (typeof state.pinned === "number" && isDetail(state.pinned) === isDetail(auto)) return state.pinned;
   return auto;
 }
 
@@ -166,7 +165,9 @@ async function refresh() {
         toast("The map could not update this view.", refresh);
       }
       if ((isDetail(res) !== isDetail(prev) || (res === 10) !== (prev === 10)) && state.view === "intro") renderPanel();
+      renderLegend();
       renderLevels();
+      statusSoon();
       views.afterRefresh();
       stormBar.afterRefresh();
     } while (again);
@@ -241,6 +242,7 @@ function setShow(mode) {
   state.regions.clear();
   views.resetData();
   renderPanel();
+  renderLayersState();
   refresh();
   toast(mode === "all" ? "Showing all depressions" : mode === "ab" ? "Showing depressions graded A or B only" : "Hiding likely drained depressions");
 }
@@ -252,6 +254,7 @@ function setColour(colour) {
   setParam("colour", colour === "depth" ? null : colour);
   paintColour(map, colour, ["overview", ...[...state.regions.keys()].map((r) => `pk-${r}`)]);
   renderPanel();
+  renderLayersState();
   toast({ depth: "Shaded by depth", wet: "Shaded by water seen by Landsat, 1984-2021",
     flooded: "Shaded by radar flood maps, 2015-2025", grade: "Shaded by confidence grade" }[colour]);
 }
@@ -333,6 +336,7 @@ function setHover(feat) {
 }
 
 map.on("mousemove", (e) => {
+  pointerAt = e.lngLat; statusSoon();
   const feat = map.queryRenderedFeatures(e.point, { layers: interactive() })[0];
   setHover(feat);
   map.getCanvas().style.cursor = feat ? "pointer" : "";
@@ -342,7 +346,7 @@ map.on("mousemove", (e) => {
   tip.style.top = `${e.originalEvent.clientY}px`;
   tip.hidden = false;
 });
-map.getCanvas().addEventListener("mouseleave", () => { setHover(null); tip.hidden = true; });
+map.getCanvas().addEventListener("mouseleave", () => { setHover(null); tip.hidden = true; pointerAt = null; statusSoon(); });
 
 map.on("click", (e) => {
   const feat = map.queryRenderedFeatures(e.point, { layers: interactive() })[0];
@@ -367,6 +371,8 @@ function selectCell(feat) {
   state.cell = { props: feat.properties, res: state.res, geometry: feat.geometry };
   map.getSource("cellsel").setData({ type: "Feature", geometry: feat.geometry, properties: {} });
   renderPanel();
+  markDetails();
+  showTab("details");
   sheet.set("half");
 }
 
@@ -378,6 +384,8 @@ async function selectDepression(region, index, { fly = false } = {}) {
   state.selected = { region, index, data: null };
   views.select(region, index);
   $("panel-body").innerHTML = panelView.loading("Depression");
+  showTab("details");
+  markDetails();
   sheet.set("half");
   try {
     const d = await client.call("depression", region, index);
@@ -411,13 +419,14 @@ function fitPadding(peek = false) {
     const sheetH = peek ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sheet-peek")) || 200 : window.innerHeight * 0.55;
     return { top: Math.round($("top").getBoundingClientRect().bottom + 12), bottom: Math.round(sheetH + 12), left: 12, right: 56 };
   }
-  return { top: 60, bottom: 60, left: 400, right: 80 };
+  return { top: 60, bottom: 70, left: 400, right: 80 };
 }
 
 function clearSelection(render = true) {
   selectToken++;
   for (const s of ["selection", "spill", "upstream", "cellsel"]) map.getSource(s)?.setData(empty());
   state.selected = null; state.cell = null;
+  markDetails();
   views.select(null);
   setParam("d", null);
   if (render) { state.view = "intro"; renderPanel(); sheet.set("peek"); }
@@ -433,8 +442,92 @@ async function openFromLink(value) {
   } catch { toast("The linked depression could not be loaded."); }
 }
 
-// ------------------------------------------------------------------ panel
+// ------------------------------------------------------------------ the sidebar: Layers, Storm, Details
 const sheet = setupSheet($("panel"), $("handle"));
+const TABS = ["layers", "storm", "details"];
+let tab = "layers";
+function showTab(t) {
+  if (!TABS.includes(t)) return;
+  if (t !== tab) $("panes").scrollTop = 0;
+  tab = t;
+  for (const k of TABS) {
+    const b = document.querySelector(`.tabs [data-tab="${k}"]`);
+    b.setAttribute("aria-selected", String(k === t));
+    b.tabIndex = k === t ? 0 : -1;
+    $(`pane-${k}`).hidden = k !== t;
+  }
+  measure();
+}
+// the Details tab carries a dot while something is selected
+function markDetails() { $("tab-details").classList.toggle("has", !!(state.selected || state.cell)); }
+
+document.querySelector(".tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (!b) return;
+  showTab(b.dataset.tab);
+  if (b.dataset.tab === "storm" && !stormBar.active) stormBar.open();
+  if (sheet.phone && sheet.state === "peek") sheet.set("half");
+});
+document.querySelector(".tabs").addEventListener("keydown", (e) => {      // arrow keys move between tabs
+  const k = { ArrowLeft: -1, ArrowRight: 1, Home: -9, End: 9 }[e.key];
+  if (k == null) return;
+  e.preventDefault();
+  const i = Math.max(0, Math.min(TABS.length - 1, TABS.indexOf(tab) + k));
+  showTab(TABS[i]);
+  document.querySelector(`.tabs [data-tab="${TABS[i]}"]`).focus();
+});
+
+// Layers tab: the pressed states and the note under Colour by
+function renderLayersState() {
+  document.querySelectorAll('#pane-layers [data-act^="colour-"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.act === `colour-${state.colour}`)));
+  document.querySelectorAll('#pane-layers [data-act^="show-"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.act === `show-${state.show}`)));
+  $("colour-note").textContent = panelView.colourNote(state.colour, views.effective !== "flat").replace(/\s+/g, " ");
+}
+// swatches beside each colouring: the colours the map draws with
+const SWATCH = { depth: INK, wet: EVIDENCE.wet.classes.map((c) => c[0]), flooded: EVIDENCE.flooded.classes.map((c) => c[0]),
+  grade: EVIDENCE.grade.classes.map((c) => c[0]) };
+document.querySelectorAll("[data-sw]").forEach((el) => { el.innerHTML = SWATCH[el.dataset.sw].map((c) => `<i style="background:${c}"></i>`).join(""); });
+
+// The legend card on the map
+function renderLegend() {
+  const res = state.res ?? autoRes(map.getZoom());
+  const html = panelView.mapLegend({ res, colour: state.colour, earth: views.effective !== "flat", storm: stormBar.active && isDetail(res) });
+  const el = $("legend");
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+}
+
+// The status bar: where the pointer is (or the centre), the H3 cell there, the zoom and a scale
+let pointerAt = null, statusFrame = 0, cellToken = 0;
+function statusSoon() { if (!statusFrame) statusFrame = requestAnimationFrame(renderStatus); }
+async function renderStatus() {
+  statusFrame = 0;
+  if (sheet.phone) return;
+  const ll = pointerAt || map.getCenter(), z = map.getZoom(), res = state.res ?? autoRes(z);
+  $("st-pos").textContent = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+  $("st-zoom").textContent = `zoom ${z.toFixed(1)}`;
+  const sc = scaleBar(map.getCenter().lat, z, f.units.us);
+  const s = $("st-scale");
+  s.firstElementChild.style.width = `${sc.px}px`;
+  s.lastElementChild.textContent = sc.text;
+  const token = ++cellToken;
+  try {
+    const cell = await client.call("cellAt", ll.lat, ll.lng, res);
+    if (token === cellToken) $("st-cell").textContent = `H3 ${cell} · level ${res}`;
+  } catch { /* the readout waits for the next move */ }
+}
+// the longest round distance that fits in 100 px at this latitude and zoom (512 px tiles)
+function scaleBar(lat, zoom, us) {
+  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+  const nice = (max) => { const p = 10 ** Math.floor(Math.log10(max)); return [5, 3, 2, 1].map((k) => k * p).find((v) => v <= max); };
+  if (us) {
+    const ft = 100 * mpp * 3.28084;
+    if (ft < 5280) { const v = nice(ft); return { px: Math.round(v / 3.28084 / mpp), text: `${f.int(v)} ft` }; }
+    const v = nice(ft / 5280); return { px: Math.round((v * 5280) / 3.28084 / mpp), text: `${f.int(v)} mi` };
+  }
+  const v = nice(100 * mpp);
+  return { px: Math.round(v / mpp), text: v >= 1000 ? `${f.int(v / 1000)} km` : `${f.int(v)} m` };
+}
+map.on("move", statusSoon);
 
 // ---- the storm in the panel
 const stormCtx = () => ({ summary: stormBar.summary, storm: stormBar.storm, step: stormBar.step, show: state.show, res: state.res, readout: stormBar.readoutText() });
@@ -454,24 +547,29 @@ async function loadGauge() {
   } catch { if (token === gaugeToken) state.gauge = null; }
 }
 stormBar.on((what) => {
-  const body = $("panel-body");
   if (what === "storm") { state.gauge = null; renderPanel(); return; }
-  if (what === "figures") {                       // the same storm, the view moved
-    if (state.view !== "intro") return;           // a depression's gauge does not depend on the view
-    const panel = $("panel"), top = panel.scrollTop;
-    const open = [...body.querySelectorAll("details")].map((d) => d.open);
-    renderPanel();
-    body.querySelectorAll("details").forEach((d, k) => { if (open[k] != null) d.open = open[k]; });
-    panel.scrollTop = top;
+  if (what === "figures") {                       // the same storm, the view moved: keep the place and open sections
+    const body = $("storm-body"), panes = $("panes"), top = panes.scrollTop;
+    const open = [...body.querySelectorAll("details")].map((x) => x.open);
+    renderStorm();
+    renderLegend();
+    body.querySelectorAll("details").forEach((x, k) => { if (open[k] != null) x.open = open[k]; });
+    panes.scrollTop = top;
     return;
   }
   // a step: write the figures in place (no re-render: no flicker, scroll kept)
-  if (state.view === "intro") panelView.stormNumbers(body, stormCtx());
-  else if (state.view === "depression" && gaugeData()) {
-    const n = body.querySelector("[data-gauge-body]");
+  panelView.stormNumbers($("storm-body"), stormCtx());
+  if (state.view === "depression" && gaugeData()) {
+    const n = $("panel-body").querySelector("[data-gauge-body]");
     if (n) n.innerHTML = panelView.gaugeBody(gaugeData(), stormCtx());
   }
 });
+
+// the Storm tab's result for the view
+function renderStorm() {
+  const res = state.res ?? autoRes(map.getZoom());
+  $("storm-body").innerHTML = stormBar.active && isDetail(res) ? panelView.stormResult(stormCtx()) : "";
+}
 
 function renderPanel() {
   const body = $("panel-body");
@@ -480,12 +578,13 @@ function renderPanel() {
     body.innerHTML = panelView.depression(state.selected.data, g);
     if (stormBar.active && !gaugeData()) loadGauge();
   }
-  else if (state.view === "intro" && stormBar.active && isDetail(state.res ?? autoRes(map.getZoom()))) body.innerHTML = panelView.stormResult(stormCtx());
   else if (state.view === "cell" && state.cell) body.innerHTML = panelView.overviewCell(state.cell.props, state.cell.res);
   else {
     const res = state.res ?? autoRes(map.getZoom());
-    body.innerHTML = panelView.intro(state.nat, isDetail(res) ? "detail" : "overview", res, views.note(), views.effective !== "flat", state.show, state.colour);
+    body.innerHTML = panelView.intro(state.nat, isDetail(res) ? "detail" : "overview", res, views.note());
   }
+  renderStorm();
+  renderLegend();
   measure();
 }
 
@@ -502,8 +601,7 @@ $("panel").addEventListener("click", async (e) => {
   else if (act === "disclaimer") openAbout("disclaimer");
   else if (act === "show-all" || act === "show-undrained" || act === "show-ab") setShow(act.slice(5));
   else if (act.startsWith("colour-")) setColour(act.slice(7));
-  else if (act === "storm-open") stormBar.open();
-  else if (act === "storm-close") stormBar.close();
+  else if (act === "storm-open") { showTab("storm"); if (!stormBar.active) stormBar.open(); }
   else if (act === "open-dep") selectDepression(el.dataset.r, Number(el.dataset.i), { fly: true });
   else if (act === "zoom-dep" && state.selected?.data) fitCells(state.selected.data.cells);
   else if (act === "zoom-cell" && state.cell) {
@@ -546,39 +644,48 @@ $("reports").onclick = async () => {
 };
 $("reports-key").querySelector("button").onclick = () => $("reports").click();
 
-const tour = createTour({ map, state, stormBar, views, openLink: openFromLink, clearSelection, setShow, openAbout, reduced, $, sheet,
+const tour = createTour({ map, state, stormBar, views, openLink: openFromLink, clearSelection, setShow, openAbout, reduced, $, sheet, showTab,
   onEnd: () => renderPanel() });
 $("python").addEventListener("click", (e) => { if (e.target === $("python")) $("python").close(); });
 
 // ------------------------------------------------------------------ controls
+// The level in words. "Country" draws levels 4 to 6 by zoom; Region, City and Street pin 8, 9, 10.
+const LEVELS = [["auto", "Auto", "", "Choose the level from the zoom"],
+  ["country", "Country", "4-6", "H3 levels 4, 5 and 6 by zoom: summaries of every depression in each hexagon"],
+  [8, "Region", "8", "H3 level 8: single depressions, large hexagons"],
+  [9, "City", "9", "H3 level 9: single depressions"],
+  [10, "Street", "10", "H3 level 10: single depressions and how deep each fills"]];
 function renderLevels() {
   const res = state.res ?? autoRes(map.getZoom());
-  const btn = (v, label, title) => `<button data-level="${v}" aria-pressed="${state.pinned === v || (v === "auto" && state.pinned == null)}" title="${title}">${label}</button>`;
-  const html = [btn("auto", "Auto", "Choose the level from the zoom"),
-    ...OVERVIEW_LEVELS.map((r) => btn(r, r, `H3 resolution ${r}: summaries`)), `<span class="sep" aria-hidden="true"></span>`,
-    ...DETAIL_LEVELS.map((r) => btn(r, r, `H3 resolution ${r}: single depressions`))].join("");
+  const pressed = (v) => (v === "auto" ? state.pinned == null : state.pinned === v);
+  const now = (v) => (v === "country" ? !isDetail(res) : v === res);
+  const html = LEVELS.map(([v, word, sub, title]) => `<button data-level="${v}" aria-pressed="${pressed(v)}" title="${title}">${word}${sub ? `<small>${sub}</small>` : ""}</button>`).join("");
   const el = $("levels");
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
-  el.querySelectorAll("button[data-level]").forEach((b) => b.classList.toggle("now", Number(b.dataset.level) === res));
+  el.querySelectorAll("button[data-level]").forEach((b) => {
+    const v = b.dataset.level === "country" || b.dataset.level === "auto" ? b.dataset.level : Number(b.dataset.level);
+    b.classList.toggle("now", v !== "auto" && now(v));
+  });
+  const hint = `Drawn now: H3 level ${res}, ${isDetail(res) ? "single depressions" : "summaries"}${state.pinned == null ? " (Auto)" : ""}.`;
+  if ($("levels-hint").textContent !== hint) $("levels-hint").textContent = hint;
 }
 
 $("levels").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-level]");
   if (!b) return;
-  const v = b.dataset.level === "auto" ? null : Number(b.dataset.level);
+  const v = b.dataset.level === "auto" ? null : b.dataset.level === "country" ? "country" : Number(b.dataset.level);
   state.pinned = v;
-  if (v != null && isDetail(v) !== isDetail(autoRes(map.getZoom()))) {
-    const z = isDetail(v) ? Math.max(DETAIL_ZOOM + 0.6, AUTO_LEVELS.find((l) => l.res === v).below - 1) : { 4: 4, 5: 6, 6: 8 }[v];
+  const detailNow = isDetail(autoRes(map.getZoom()));
+  if (v === "country" && detailNow) map.easeTo({ zoom: DETAIL_ZOOM - 1, duration: reduced() ? 0 : 700 });
+  else if (typeof v === "number" && !detailNow) {
+    const z = Math.max(DETAIL_ZOOM + 0.6, AUTO_LEVELS.find((l) => l.res === v).below - 1);
     map.easeTo({ zoom: z, duration: reduced() ? 0 : 700 });
   } else refresh();
   renderLevels();
 });
 
 function setBasemapButton() {
-  const b = $("basemap");
-  b.setAttribute("aria-pressed", String(basemapKind === "quiet"));
-  b.title = basemapKind === "detailed" ? "Street map: detailed. Click for a quiet map" : "Street map: quiet. Click for a detailed map";
-  b.setAttribute("aria-label", b.title);
+  $("basemap").setAttribute("aria-pressed", String(basemapKind === "quiet"));
 }
 setBasemapButton();
 $("basemap").onclick = () => {
@@ -590,8 +697,6 @@ $("basemap").onclick = () => {
 };
 
 $("views").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b) views.set(b.dataset.view); });
-$("view3d").onclick = () => { views.set(views.next()); toast(`View: ${{ flat: "Flat", columns: "Columns", wells: "Wells" }[views.view]}`); };
-$("rain").onclick = () => (stormBar.active ? stormBar.close() : stormBar.open());
 $("compass").onclick = () => map.easeTo({ bearing: 0, pitch: 0, duration: reduced() ? 0 : 700 });
 
 $("zoom-in").onclick = () => map.zoomIn();
@@ -601,8 +706,8 @@ $("units").textContent = f.units.us ? "ft" : "m";
 $("units").onclick = () => {
   const us = f.units.toggle();
   $("units").textContent = us ? "ft" : "m";
-  scale.setUnit(us ? "imperial" : "metric");
   renderPanel();
+  statusSoon();
   stormBar.renderBar();
 };
 
@@ -672,15 +777,18 @@ function measure() {
   const top = $("top").getBoundingClientRect().height;
   document.documentElement.style.setProperty("--top-h", `${Math.round(top)}px`);
   if (sheet.phone) {
-    const body = $("panel-body");
-    const first = body.querySelector(".stats, .say, .row");
-    const peek = first ? Math.min(first.getBoundingClientRect().bottom - $("panel").getBoundingClientRect().top + 14, 230) : 140;
+    const tabs = document.querySelector(".tabs").getBoundingClientRect();
+    const peek = tabs.bottom - $("panel").getBoundingClientRect().top + 58;
     document.documentElement.style.setProperty("--sheet-peek", `${Math.max(110, Math.round(peek))}px`);
   }
 }
 window.addEventListener("resize", measure);
+showTab("layers");
 renderLevels();
+renderLayersState();
+renderLegend();
 measure();
+statusSoon();
 
 // ------------------------------------------------------------------ the guide
 const EXAMPLE = { region: "84446cbffffffff", lat: 29.7604, lon: -95.3698 };    // central Houston
@@ -716,28 +824,30 @@ const guide = createGuide([
     text: "This map shows low ground where rain water collects, across the lower 48 US states. It is for exploring and learning, not for safety or other decisions. This short guide shows you how to use it; open it again any time with the Guide button." },
   { title: "Find a place", target: () => $("search-box"),
     text: "Type a city or town and pick it from the list. The search runs on your device: nothing you type is sent anywhere." },
-  { title: "The panel explains the map", target: () => $("panel"),
-    before: async () => { if (state.view !== "intro") clearSelection(); },
-    text: "It shows the key numbers and the legend. Darker hexagons have more low ground in them; zoomed right in, darker means deeper water when full. Under the legend, Colour by switches to what satellites saw (water seen 1984-2021, radar floods) or to the confidence grade." },
-  { title: "Choose the hexagon size", target: () => $("levels-desktop"), skip: () => sheet.phone,
-    text: "Auto picks the size from your zoom. Sizes 4 to 6 summarise large areas; 8 to 10 show single depressions. Click a number to choose one yourself." },
-  { title: "See it in 3D", target: () => (sheet.phone ? $("view3d") : $("views-desktop")),
+  { title: "Layers: what the map shows", target: () => $("panel"),
+    before: async () => { if (state.view !== "intro") clearSelection(); showTab("layers"); if (sheet.phone) sheet.set("half"); },
+    text: "Colour the hexagons by depth, or by what satellites saw (water seen 1984-2021, radar floods), or by the confidence grade. Below that: hide likely drained depressions, choose the level and the view, and switch the street map or the flood reports. The legend on the map says what the colours mean." },
+  { title: "Choose the hexagon size", target: () => $("levels"), skip: () => sheet.phone,
+    before: async () => showTab("layers"),
+    text: "Auto picks the size from your zoom. Country summarises large areas (H3 levels 4 to 6); Region, City and Street show single depressions (levels 8, 9 and 10). Choose one yourself to keep it." },
+  { title: "See it in 3D", target: () => $("views"), skip: () => sheet.phone,
+    before: async () => showTab("layers"),
     text: "Columns raise each hexagon by how deep or how much; Wells sink each depression below the map at street scale. Heights are exaggerated, and the map says by how much. Drag with the right mouse button or two fingers to tilt and turn." },
   { title: "Click a hexagon", target: () => $("panel"), before: showExample,
-    text: "We opened a depression in Houston for you. The panel says how much water it holds, which storm fills it and where the water goes next: plain words first, exact numbers below." },
+    text: "We opened a depression in Houston for you. The Details tab says how much water it holds, which storm fills it and where the water goes next: plain words first, exact numbers below." },
   { title: "What the lines mean", target: selectionRect, before: showExample,
     text: "Outlined hexagons: the selected depression (one depression can cover several hexagons). Blue arrows: where its water flows once it is full. Grey dotted lines: depressions that overflow into it. Point at any of them for a reminder; click a dot to follow the water." },
-  { title: "Run a storm", target: () => $("rain"),
-    before: async () => { if (state.view !== "intro") clearSelection(); if (!isDetail(state.res)) await showExample(); clearSelection(); if (!stormBar.active) stormBar.open(); await new Promise((r) => setTimeout(r, 400)); },
-    text: "The raindrop opens the rain simulator. Choose a storm by how rare it is (the 10-year storm, from NOAA Atlas 14 for this place) or by how much rain, how long it lasts, and how wet the ground was before." },
-  { title: "Watch it fill", target: () => $("storm"),
+  { title: "Run a storm", target: () => $("panel"),
+    before: async () => { if (state.view !== "intro") clearSelection(); if (!isDetail(state.res)) await showExample(); clearSelection(); showTab("storm"); if (sheet.phone) sheet.set("half"); if (!stormBar.active) stormBar.open(); await new Promise((r) => setTimeout(r, 400)); },
+    text: "The Storm tab runs the rain simulator. Choose a storm by how rare it is (the 10-year storm, from NOAA Atlas 14 for this place) or by how much rain, how long it lasts, and how wet the ground was before." },
+  { title: "Watch it fill", target: () => $("storm"), before: async () => { if (sheet.phone) sheet.set("peek"); },
     text: "Press Play: rain falls from none to the whole storm and the depressions fill, deeper blue for deeper water. The slider runs through the storm's hours, with the rain fallen so far; rain comes as it does in this region's storms (NOAA Atlas 14), most of it in the middle. Overflowing depressions send thin blue lines to the next one." },
-  { title: "What the storm did", target: () => $("panel"),
-    text: "The panel counts what is full, what overflows and how much water is held in this view, at the point the slider is on. Click a depression for its own gauge. What the model leaves out (drains, pumps, soaking in) is listed under the figures." },
-  { title: "Tools", target: () => document.querySelector(".tools"),
-    text: "Zoom in and out, go to your location, see the whole country, switch the street map between detailed and quiet, show real flood reports (New York City and Austin), switch metres and feet, and read About for sources and limits." },
+  { title: "What the storm did", target: () => $("panel"), before: async () => { showTab("storm"); if (sheet.phone) sheet.set("half"); },
+    text: "Under the settings, the Storm tab counts what is full, what overflows and how much water is held in this view, at the point the slider is on. Click a depression for its own gauge. What the model leaves out (drains, pumps, soaking in) is listed under the figures." },
+  { title: "Map tools", target: () => document.querySelector(".tools"),
+    text: "Zoom in and out, go to your location, see the whole country, and set north up again after tilting in 3D. On a computer, the bar along the bottom gives the position and H3 cell under the pointer, the zoom and a scale." },
   { title: "Come back any time", target: () => $("guide-open"),
-    text: "Press Guide to see this again. In the panel, Copy link shares exactly what you are looking at." },
+    text: "Press Guide to see this again. About has the sources, method and limits, and m switches metres and feet. In the Details tab, Copy link shares exactly what you are looking at." },
 ]);
 $("guide-open").onclick = () => { hideInvite(); guide.start(); };
 
