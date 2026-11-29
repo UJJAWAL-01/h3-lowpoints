@@ -244,3 +244,6 @@ maps/
 
 # explorer app
 app/node_modules/
+
+# editor settings (local to each machine)
+.vscode/
