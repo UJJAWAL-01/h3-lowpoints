@@ -40,7 +40,7 @@ const measure = (sel) => {
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   const ready = () => page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.regions.size > 0 && window.__lowpoints.state.loading === 0,
     { timeout: 120000, polling: 300 });
   for (const [w, h] of [[1066, 942], [1360, 860], [760, 700], [390, 844]]) {

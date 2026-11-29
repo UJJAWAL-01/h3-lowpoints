@@ -19,7 +19,7 @@ async function run(tag, viewport) {
   page.on("console", (m) => { if (m.type() === "error") r.errors.push(m.text().slice(0, 200)); });
   page.on("response", (x) => { if (x.status() >= 400) r.http.push(`${x.status()} ${x.url().slice(0, 120)}`); });
   await page.setViewport(viewport);
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   const t0 = Date.now();
   await page.goto(`${url}#map=14.6/40.54236/-74.17958`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-act="tour"]', { timeout: 60000 });

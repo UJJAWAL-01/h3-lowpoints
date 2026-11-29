@@ -10,6 +10,11 @@ of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the
 
 ## The layout
 
+- **The cover.** Opening the explorer's plain address shows a cover first: what the map is, what
+  you can find out, how to use it and what it is not. From there: **Open the map**, a guided tour
+  of New York City or Austin, or the one-minute guide. A link to a place, a depression, a storm or
+  a tour opens the map directly. "Don't show this cover again on this device" keeps it away on
+  that browser (stored in the browser only).
 - **The sidebar** (on the left; on a phone, a sheet that slides up from the bottom) has the name, the
   place search and three tabs:
   - **Layers**: what the map shows. Colour by (depth, seen wet, seen flooded, grade), which
@@ -20,8 +25,9 @@ of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the
     the tours and the links. A dot on the tab marks a selection.
 
   The line "For exploration only. Not a flood map, forecast or advice." stays at the foot of the
-  sidebar, with the disclaimer. At its top, **m** / **ft** switches the units, **Guide** opens the
-  guide and **About** has the sources, method, evidence and disclaimer.
+  sidebar, with the disclaimer. At its top, **m** / **ft** switches the units, **Tour** starts a
+  guided tour of New York City or Austin, **Guide** opens the guide and **About** has the sources,
+  method, evidence and disclaimer.
 - **On the map**: zoom, north up (shown when the map is tilted or turned), your location and the whole country, top right;
   the legend for the colours shown now, bottom left; while a storm runs, its timeline and Play
   button along the bottom.
@@ -211,7 +217,7 @@ GitHub account).
 
 ## Tours
 
-**Take a tour** (in the Details tab when nothing is selected, in the first-visit invitation, or the link `#tour=nyc` /
+**Take a tour** (the Tour button at the top of the sidebar, the cover, the Details tab when nothing is selected, or the link `#tour=nyc` /
 `#tour=austin`) runs the explorer by itself through New York City or Austin, in 12 chapters:
 the country, finding a place, the levels, basemaps and units, one depression and where its water
 goes, roads and drains, a storm played hour by hour, a storm by amount on dry ground, Wells in 3D,
@@ -320,7 +326,7 @@ Every check below runs in a real browser (headless Chrome) against the same data
 | Simulator = library on test areas (every storm kind, ground, all 16 steps) | `app/tools/check_engine_browser.mjs`, `check_storm.py` |
 | Result panel = engine, engine = library for whole views, rarity readout = library rule | `app/tools/storm_test.mjs` with `storm_cases.py` |
 | Timing curves = library, region lookup, exact fill share = library, fill times | `storm_test.mjs` with `timing_cases.py` |
-| Elevations and road classes = dataset; the filter hides exactly the drained and road features | `app/tools/extras_test.mjs` |
+| Elevations and road classes = dataset; the filter hides exactly the drained and road features | `app/tools/extras_test.mjs` with `extras_cases.py` |
 | Evidence = dataset 0.4 for every depression (`evidence.py check`) and in the browser for 70 of every kind; grade A or B only leaves no other depression; overview counts = national totals; colour switch, link and legend | `app/tools/evidence.py`, `evidence_test.mjs` with `evidence_cases.py` |
 | 3D heights = depth × factor; views keep the selection and storm | `app/tools/view3d_test.mjs` |
 | Levels while zooming; overview columns only at overview levels | `app/tools/zoom_test.mjs` |
@@ -328,7 +334,12 @@ Every check below runs in a real browser (headless Chrome) against the same data
 | Evidence text = the evidence page (every number) | `tests/test_docs.py` |
 | "Do this in Python" snippets = the map | `app/tools/python_check.py` |
 | Tours: every chapter, caption and control, phone, reduced motion | `app/tools/tour_test.mjs` |
-| The app in general: errors, links, keyboard, accessibility (axe) | `app/tools/ui_test.mjs`, `stress_test.mjs` |
+| The app in general: errors, links, keyboard, accessibility (axe), the cover | `app/tools/ui_test.mjs`, `stress_test.mjs` |
+| Nothing in the sidebar is wider than its box or cut, at four window widths | `app/tools/panel_fit.mjs` |
+| The map still starts when the data host fails late, under a busy CPU (36 loads) | `app/tools/basemap_race.mjs` |
+| A storm played in Flat, Columns and Wells: errors, frame times, screenshots | `app/tools/storm_smoke.mjs` |
+| The public site as a visitor gets it, desktop and phone (release check) | `app/tools/live_check.mjs` |
+| Many visits at once against the real data hosts (release check) | `app/tools/load_test.mjs` |
 
 Speed and smoothness measured in headless Chrome use software graphics and are not real-device
 numbers; use `?debug=1` on a real device.

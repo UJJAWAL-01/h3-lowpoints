@@ -34,7 +34,7 @@ async function settle(page, ms = 90000) {
 
 async function open(page, url, viewport = { width: 1440, height: 900 }) {
   await page.setViewport({ deviceScaleFactor: 1, ...viewport });
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch {} });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch {} });
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await settle(page);
 }
@@ -172,7 +172,7 @@ try {
     await page.setRequestInterception(true);
     page.on("request", (r) => (/explorer-basemap|xet-bridge/.test(r.url()) ? r.abort() : r.continue()));
     await page.setViewport({ width: 1440, height: 900 });
-    await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch {} });
+    await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch {} });
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.overviewKey, { timeout: 60000 }).catch(() => {});
     await sleep(2000);

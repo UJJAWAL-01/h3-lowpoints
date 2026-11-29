@@ -35,7 +35,7 @@ async function scenario(name, { width = 1440, height = 900, mobile = false, hash
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(`${m.type()}: ${m.text()}`); });
   page.on("requestfailed", (r) => { if (r.failure()?.errorText !== "net::ERR_ABORTED") errors.push(`failed: ${r.url()}`); });
   await page.setViewport({ width, height, isMobile: mobile, hasTouch: mobile });
-  await page.evaluateOnNewDocument(() => localStorage.setItem("lowpoints.guided", "1"));
+  await page.evaluateOnNewDocument(() => { localStorage.setItem("lowpoints.cover", "off"); });
   let out = {};
   try {
     await page.goto(`${base}${hash}`, { waitUntil: "domcontentloaded" });
@@ -193,6 +193,7 @@ try {
     });
     await page.mouse.click(c[0], c[1]); await sleep(2500);
     const picked = await page.evaluate(() => window.__lowpoints.state.selected?.data?.id || null);
+    await page.click("#tab-layers");                  // the selection opened Details; the views are in Layers
     await page.click('[data-view="wells"]'); await settle(page);
     await page.click("#basemap"); await sleep(2500); await settle(page);
     const afterSwap = await viewState(page);
@@ -212,11 +213,16 @@ try {
     return { shown, before: [before.pitch, before.bearing], after: [after.pitch, after.bearing], view: after.view };
   });
 
-  // 8. phone: the cycle button
-  await scenario("phone_cycle", { width: 390, height: 844, mobile: true, hash: "#map=14.6/29.7604/-95.3698" }, async (page) => {
+  // 8. phone: the views in the bottom sheet's Layers tab
+  await scenario("phone_views", { width: 390, height: 844, mobile: true, hash: "#map=14.6/29.7604/-95.3698" }, async (page) => {
     const seen = [];
-    for (let k = 0; k < 3; k++) { await page.click("#view3d"); await sleep(1500); seen.push((await viewState(page)).view); }
-    return { seen, desktopSwitchHidden: await page.$eval("#views-desktop", (e) => getComputedStyle(e).display === "none") };
+    await page.click("#tab-layers"); await sleep(400);
+    await page.click("#handle"); await sleep(500);   // pull the sheet up
+    for (const v of ["columns", "wells", "flat"]) {
+      await page.$eval(`[data-view="${v}"]`, (b) => b.scrollIntoView({ block: "center" }));
+      await page.click(`[data-view="${v}"]`); await sleep(1500); seen.push((await viewState(page)).view);
+    }
+    return { seen };
   });
 
   // 9. hammering the switch while a storm plays

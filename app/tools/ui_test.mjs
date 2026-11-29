@@ -27,9 +27,11 @@ async function settle(page, ms = 60000) {
   await new Promise((r) => setTimeout(r, 600));
 }
 
-async function run(name, { width, height, mobile = false, hash = "", act = null }) {
+async function run(name, { width, height, mobile = false, hash = "", act = null, cover = false }) {
   if (only && name !== only) return;
   const page = await browser.newPage();
+  // the cover greets a plain landing; scenarios about the map skip it (the cover scenarios keep it)
+  if (!cover) await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   const errors = [], requests = [];
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(`${m.type()}: ${m.text()}`); });
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
@@ -138,13 +140,26 @@ try {
     await page.evaluate(() => localStorage.removeItem("lowpoints.basemap"));
     return { selected: sel.id, ...after };
   } });
-  await run("desktop_invite", { width: 1440, height: 900, act: async (page) => {
-    await page.evaluate(() => localStorage.removeItem("lowpoints.guided"));
-    await page.goto(`${base}`, { waitUntil: "domcontentloaded" }); await page.evaluate(() => { history.replaceState(null, "", location.pathname); }); await page.reload({ waitUntil: "domcontentloaded" });
-    await settle(page);
-    await new Promise((r) => setTimeout(r, 800));
-    return { inviteShown: !!(await page.$(".invite")) };
-  } });
+  // the cover: shown on a plain landing, closes to the map, skipped by a link (phase 8)
+  for (const [name, w, h, mobile] of [["desktop_cover", 1440, 900, false], ["phone_cover", 390, 844, true]]) {
+    await run(name, { width: w, height: h, mobile, cover: true, act: async (page) => {
+      await page.evaluate(() => localStorage.removeItem("lowpoints.cover"));
+      await page.goto(`${base}`, { waitUntil: "domcontentloaded" }); await page.evaluate(() => { history.replaceState(null, "", location.pathname); }); await page.reload({ waitUntil: "domcontentloaded" });
+      await settle(page);
+      await new Promise((r) => setTimeout(r, 800));
+      const shown = await page.evaluate(() => document.getElementById("cover").open);
+      const count = await page.$eval("#cover-count", (e) => e.textContent);
+      const fits = await page.evaluate(() => { const r = document.querySelector("#cover .inner").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.querySelector("#cover .inner").scrollWidth <= document.querySelector("#cover .inner").clientWidth + 1; });
+      await page.screenshot({ path: join(outDir, `${name}_open.png`) });
+      await page.click('[data-cover="map"]'); await new Promise((r) => setTimeout(r, 400));
+      const closes = await page.evaluate(() => !document.getElementById("cover").open);
+      await page.goto(`${base}#map=12/29.76/-95.37`, { waitUntil: "domcontentloaded" }); await page.reload({ waitUntil: "domcontentloaded" });
+      await new Promise((r) => setTimeout(r, 1500));
+      const linkSkips = await page.evaluate(() => !document.getElementById("cover").open);
+      await page.evaluate(() => localStorage.setItem("lowpoints.cover", "off"));
+      return { coverShown: shown, coverCount: count, coverFits: fits, closesToMap: closes, linkSkipsCover: linkSkips };
+    } });
+  }
   await run("desktop_disclaimer", { width: 1440, height: 900, act: async (page) => {
     await page.click("#disclaimer-open"); await new Promise((r) => setTimeout(r, 600));
     return { disclaimerVisible: await page.evaluate(() => { const r = document.getElementById("disclaimer").getBoundingClientRect();

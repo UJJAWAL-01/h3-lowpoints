@@ -26,7 +26,7 @@ async function one(i) {
   page.on("requestfinished", (r) => open.delete(r.url()));
   page.on("requestfailed", (r) => open.delete(r.url()));
   await page.setViewport({ width: 1280, height: 800 });
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   await page.goto("http://127.0.0.1:8797/explorer/", { waitUntil: "domcontentloaded" }).catch(() => {});
   const ok = await page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.overviewKey, { timeout: 90000 }).then(() => true).catch(() => false);
   done++;

@@ -2,7 +2,6 @@
 
 export const VERSION = "0.1.0";
 
-export const DATASET = { version: "0.4", doi: "10.5281/zenodo.24382887" };
 
 // Data packs: tried in order; a host that fails is skipped for five minutes.
 export const PACK_HOSTS = [
@@ -10,7 +9,6 @@ export const PACK_HOSTS = [
   { name: "Hugging Face", url: "https://huggingface.co/datasets/h3-lowpoints/explorer-data/resolve/8f53c23e0cc08c96462adb174653eac3d3548e81/{file}" },
   { name: "Zenodo", url: "https://zenodo.org/api/records/24383110/files/{file}/content" },
 ];
-export const PACKS_DOI = "10.5281/zenodo.24383110";
 
 export const BASEMAP_URL =
   "https://huggingface.co/datasets/h3-lowpoints/explorer-basemap/resolve/15e4850ea9f89e60a0842cb5d91ba1decd1f546c/us48_osm_z14.pmtiles";
@@ -29,7 +27,6 @@ export const OVERVIEW_LEVELS = [4, 5, 6];
 export const DETAIL_LEVELS = [8, 9, 10];
 
 export const HOME = { center: [-97.6, 38.6], zoom: 3.55 };
-export const BOUNDS = [[-130, 22], [-63, 51]];
 export const MAX_REGION_SOURCES = 18;           // packs drawn at once; farther ones are dropped
 
 // For local testing only: ?packs=URL-template is honoured on localhost, never on the public site.

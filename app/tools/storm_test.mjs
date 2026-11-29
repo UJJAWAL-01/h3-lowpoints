@@ -28,7 +28,7 @@ const page = await browser.newPage();
 page.on("pageerror", (e) => R.errors.push(`pageerror: ${e.message}`));
 page.on("console", (m) => { if (m.type() === "error") R.errors.push(`console: ${m.text()}`); });
 await page.setViewport({ width: 1360, height: 860 });
-await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank page */ } });
+await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank page */ } });
 const ready = () => page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.regions.size > 0 && window.__lowpoints.state.loading === 0, { timeout: 120000, polling: 300 });
 async function open(hash) { await page.goto("about:blank"); await page.goto(`${base}#${hash}`, { waitUntil: "domcontentloaded" }); await ready(); }
 const call = (type, ...args) => page.evaluate((t, a) => window.__lowpoints.client.call(t, ...a), type, args);

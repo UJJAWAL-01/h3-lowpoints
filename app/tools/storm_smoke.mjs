@@ -24,7 +24,7 @@ try {
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") report.errors.push(`${m.type()}: ${m.text()}`); });
   await page.setViewport({ width: 1360, height: 860 });
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* about:blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* about:blank */ } });
   await page.goto(`${base}#map=15.2/29.7604/-95.3698`, { waitUntil: "domcontentloaded" });
   const ready = () => page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.regions.size > 0 && window.__lowpoints.state.loading === 0, { timeout: 120000, polling: 300 });
   await ready();

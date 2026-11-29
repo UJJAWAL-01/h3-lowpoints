@@ -26,7 +26,7 @@ try {
   page.on("pageerror", (e) => R.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") R.errors.push(`console: ${m.text()}`); });
   await page.setViewport({ width: 1360, height: 860 });
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   for (const view of ["columns", "flat"]) {
     await page.goto("about:blank");
     await page.goto(`${base}#map=13/39.2731/-81.5682${view === "columns" ? "/0/55&v=columns" : ""}`, { waitUntil: "domcontentloaded" });

@@ -29,7 +29,7 @@ const report = {};
 
 async function open(page, hash, viewport = { width: 1360, height: 860 }) {
   await page.setViewport({ deviceScaleFactor: 1, ...viewport });
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   await page.goto(`${base}#${hash}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.loading === 0 && window.__lowpoints.state.res != null, { timeout: 120000, polling: 250 });
   await sleep(800);

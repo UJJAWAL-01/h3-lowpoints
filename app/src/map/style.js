@@ -23,10 +23,7 @@ const PAPER = {
   address_label: "#8b938e", address_label_halo: "#f2f3f1",
 };
 const DROP = new Set(["roads_oneway", "roads_shields", "pois", "address_label"]);
-export const OVERLAY_BEFORE = "roads_pier";        // hexagons go above buildings, below roads
 export const LABELS_FROM = "water_waterway_label"; // first label layer
-
-export const BASEMAPS = ["detailed", "quiet"];
 
 export function basemapStyle(kind = "detailed") {
   const base = namedFlavor("light");

@@ -8,7 +8,6 @@
 // ground), as in the library, so times are the earliest a depression can fill.
 
 export const PUBLISHED = [6, 12, 24, 96];
-export const CASES = ["all", "first", "second", "third", "fourth"];
 
 // the published duration nearest in log time (library: nearest_temporal_hours)
 export function nearestHours(hours) {

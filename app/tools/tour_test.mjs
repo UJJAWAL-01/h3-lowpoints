@@ -36,7 +36,7 @@ async function open(hash = "#map=4/38/-97", { phone = false, reduce = false } = 
   page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
   await page.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: 1440, height: 900 });
   if (reduce) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   await page.goto(`${base}${hash}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__lowpoints && window.__lowpoints.map.loaded(), { timeout: 120000, polling: 300 });
   return { page, errors };

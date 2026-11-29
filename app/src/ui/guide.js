@@ -107,16 +107,11 @@ export function createGuide(steps, { onEnd } = {}) {
     card = spot = catcher = null;
     window.removeEventListener("resize", onResize);
     document.removeEventListener("keydown", keys);
-    try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* ignore */ }
     if (lastFocus && lastFocus.focus) lastFocus.focus();
     if (onEnd) onEnd();
   }
 
   return { start, stop, get running() { return running; }, refresh: place };
-}
-
-export function seenGuide() {
-  try { return localStorage.getItem("lowpoints.guided") === "1"; } catch { return true; }
 }
 
 function el(tag, cls) {

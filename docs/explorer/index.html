@@ -21,7 +21,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23f2f3f1' stroke='%23121513' stroke-width='2'/%3E%3Cpath d='M9 18c3 4 11 4 14 0' fill='none' stroke='%231d3f9e' stroke-width='2.5'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/instrument-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=753df77e87">
+<link rel="stylesheet" href="app.css?v=63e0425a9f">
 </head>
 <body>
 <a class="skip" href="#search">Skip to place search</a>
@@ -33,6 +33,13 @@
     <span class="tag" title="The library and the dataset this map shows">data 0.4</span>
     <span class="brand-tools">
       <button class="txt mono" id="units" aria-label="Switch units" title="Switch between metric and US units">m</button>
+      <span class="tour-pick">
+        <button class="txt" id="tour-open" aria-haspopup="true" aria-expanded="false" aria-controls="tour-menu" title="Watch the app run itself through a city">Tour</button>
+        <span class="tour-menu card" id="tour-menu" hidden>
+          <button data-k="nyc">New York City<small>a guided tour, about 3 minutes</small></button>
+          <button data-k="austin">Austin<small>a guided tour, about 3 minutes</small></button>
+        </span>
+      </span>
       <button class="txt" id="guide-open" title="How to use this map" aria-label="Open the guide: how to use this map">Guide</button>
       <button class="txt" id="about-open" aria-label="About this map" title="About this map: sources, method, limits">About</button>
     </span>
@@ -142,6 +149,47 @@
 
 <div class="progress" id="progress" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="cover" class="cover" aria-labelledby="cover-title">
+  <div class="inner">
+    <p class="wordmark cover-mark">Lowpoints</p>
+    <h1 id="cover-title">Where rain water collects, across the lower 48 US states</h1>
+    <p class="lede">Rain that cannot flow away gathers in low ground: a hollow in a field, a dip in a street, a basin
+      between buildings. This map shows every closed depression on land in the lower 48 states<span id="cover-count"></span>,
+      found by the open-source h3-lowpoints library in the USGS 3DEP 30 m elevation model and drawn on H3 hexagons.</p>
+    <div class="cover-cols">
+      <section aria-labelledby="cover-what">
+        <h2 class="label" id="cover-what">What you can find out</h2>
+        <ul class="cover-list">
+          <li><strong>How much water each depression holds</strong>, and how deep it stands when full.</li>
+          <li><strong>Which storm fills it</strong> (NOAA Atlas 14) and where its water overflows next.</li>
+          <li><strong>Run a storm</strong>, by how rare it is or how much rain falls, and watch the depressions fill and overflow as the rain falls.</li>
+          <li><strong>What satellites saw</strong>: water seen by Landsat (1984-2021), radar flood maps (a sample, 2015-2025) and a confidence grade.</li>
+          <li><strong>The Python code</strong> that recomputes any of it with the open-source library.</li>
+        </ul>
+      </section>
+      <section aria-labelledby="cover-how">
+        <h2 class="label" id="cover-how">How to use it</h2>
+        <ol class="cover-steps">
+          <li><strong>Find a place</strong> with the search, or zoom in on the map.</li>
+          <li><strong>Click a hexagon</strong> to open its depression in the Details tab.</li>
+          <li><strong>Choose what you see</strong> in the Layers tab, and run a storm in the Storm tab.</li>
+        </ol>
+      </section>
+    </div>
+    <p class="notice"><strong>For exploration and learning only.</strong> Not a flood map, forecast or advice: storm drains and
+      pipes are not in the data. <button class="btn link" data-cover="disclaimer">Disclaimer</button></p>
+    <div class="cover-foot">
+    <div class="cover-go">
+      <button class="btn primary" data-cover="map" autofocus>Open the map</button>
+      <div class="cover-tours"><span class="label">Or watch a guided tour, about 3 minutes</span>
+        <div class="row"><button class="btn" data-cover="nyc">New York City</button><button class="btn" data-cover="austin">Austin</button>
+          <button class="btn link" data-cover="guide">or the one-minute guide</button></div></div>
+    </div>
+    <label class="cover-skip"><input type="checkbox" id="cover-skip"> Don't show this cover again on this device</label>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="about" aria-labelledby="about-title">
   <div class="inner">
@@ -257,6 +305,6 @@
 </dialog>
 
 <noscript><p style="position:fixed;inset:auto 16px 16px;background:#fff;border:1px solid #121513;padding:12px">This map needs JavaScript.</p></noscript>
-<script type="module" src="app.js?v=753df77e87"></script>
+<script type="module" src="app.js?v=63e0425a9f"></script>
 </body>
 </html>

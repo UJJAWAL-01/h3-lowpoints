@@ -8,7 +8,7 @@ import { RedirectSource } from "./data/redirects.js";
 import { EVIDENCE, INK, addBaseLayers, addPackLayers, empty, removePackLayers, setColour as paintColour, setVisible } from "./map/layers.js";
 import { basemapStyle, swapBasemap } from "./map/style.js";
 import { viewBox } from "./map/viewbox.js";
-import { createGuide, seenGuide } from "./ui/guide.js";
+import { createGuide } from "./ui/guide.js";
 import * as f from "./ui/format.js";
 import * as panelView from "./ui/panel.js";
 import { setupSearch } from "./ui/search.js";
@@ -60,6 +60,9 @@ function unsupported(why) {
 
 // ------------------------------------------------------------------ map
 const START_VIEW = param("map");
+// The cover greets a plain landing; a link to a place, a depression, a storm or a tour goes straight to the map.
+const COVER_KEY = "lowpoints.cover";
+const COVER = !location.hash.slice(1) && (() => { try { return localStorage.getItem(COVER_KEY) !== "off"; } catch { return true; } })();
 if (["undrained", "ab"].includes(param("show"))) state.show = param("show");   // read before the map writes its own position
 if (["wet", "flooded", "grade"].includes(param("colour"))) state.colour = param("colour");
 paintColour(null, state.colour, []);                                  // layers made later take it
@@ -114,7 +117,7 @@ async function start() {
   setupDebug({ map, state, views, stormBar });     // ?debug=1: frame rate and timings on this device
   if (!START_VIEW) map.fitBounds([[-124.8, 24.4], [-66.9, 49.4]], { padding: fitPadding(true), duration: 0 });
   renderPanel();
-  warm.national.then((nat) => { state.nat = nat; if (state.view === "intro") renderPanel(); })
+  warm.national.then((nat) => { state.nat = nat; $("cover-count").textContent = `, ${f.int(nat.depressions)} of them`; if (state.view === "intro") renderPanel(); })
     .catch(() => toast("The national figures could not load."));
   await refresh();
   const sel = param("d");
@@ -123,7 +126,11 @@ async function start() {
   if (stormBar.active && !sel) showTab("storm");
   const t = param("tour");
   if (TOURS[t]) { setParam("tour", null); tour.start(t, { film: param("film") === "1" }); }
+  mapReady();
 }
+// tours and the guide wait for the map's first draw
+let mapReady = () => {};
+const whenReady = new Promise((r) => { mapReady = r; });
 
 let moveTimer = 0;
 map.on("moveend", () => { clearTimeout(moveTimer); moveTimer = setTimeout(refresh, 120); });
@@ -613,7 +620,7 @@ $("panel").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(location.href); toast("Link copied."); } catch { toast(location.href); }
   } else if (act === "retry" && state.selected) selectDepression(state.selected.region, state.selected.index);
   else if (act === "python-dep" && state.selected?.data) openPython("depression", state.selected.data);
-  else if (act === "tour" && TOURS[el.dataset.k]) { hideInvite(); setColour("depth"); tour.start(el.dataset.k); }
+  else if (act === "tour" && TOURS[el.dataset.k]) startTour(el.dataset.k);
   else if (act === "python-storm" && stormBar.summary?.box) openPython("storm", stormBar.summary.box);
 });
 
@@ -849,26 +856,35 @@ const guide = createGuide([
   { title: "Come back any time", target: () => $("guide-open"),
     text: "Press Guide to see this again. About has the sources, method and limits, and m switches metres and feet. In the Details tab, Copy link shares exactly what you are looking at." },
 ]);
-$("guide-open").onclick = () => { hideInvite(); guide.start(); };
+$("guide-open").onclick = () => guide.start();
 
-function hideInvite() { document.querySelector(".invite")?.remove(); }
-map.once("idle", () => {
-  if (seenGuide() || START_VIEW) return;
-  const box = document.createElement("div");
-  box.className = "invite";
-  box.setAttribute("role", "status");
-  box.innerHTML = `<span>New here? Watch the app run itself through a city, or take the one-minute guide.</span>
-    <button class="btn primary" data-i="nyc">Tour: New York City</button><button class="btn primary" data-i="austin">Tour: Austin</button>
-    <button class="btn" data-i="go">Guide</button><button class="btn link" data-i="no">No thanks</button>`;
-  box.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-i]");
-    if (!b) return;
-    hideInvite();
-    if (b.dataset.i === "go") guide.start();
-    else if (TOURS[b.dataset.i]) { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* ignore */ } tour.start(b.dataset.i); }
-    else { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* ignore */ } }
-  });
-  document.body.appendChild(box);
+// ------------------------------------------------------------------ tours from the top row, and the cover
+function startTour(k) { setColour("depth"); whenReady.then(() => tour.start(k)); }
+
+const tourBtn = $("tour-open"), tourMenu = $("tour-menu");
+function tourMenuShow(on) {
+  tourMenu.hidden = !on;
+  tourBtn.setAttribute("aria-expanded", String(on));
+  if (on) tourMenu.querySelector("button").focus();
+}
+tourBtn.onclick = () => tourMenuShow(tourMenu.hidden);
+tourMenu.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { tourMenuShow(false); startTour(b.dataset.k); } });
+tourMenu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); tourMenuShow(false); tourBtn.focus(); } });
+document.addEventListener("click", (e) => { if (!tourMenu.hidden && !e.target.closest(".tour-pick")) tourMenuShow(false); });
+
+const cover = $("cover");
+cover.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cover]");
+  if (!b) return;
+  const k = b.dataset.cover;
+  cover.close();
+  if (k === "guide") whenReady.then(() => guide.start());
+  else if (TOURS[k]) startTour(k);
+  else if (k === "disclaimer") openAbout("disclaimer");
 });
+$("cover-skip").addEventListener("change", (e) => {
+  try { if (e.target.checked) localStorage.setItem(COVER_KEY, "off"); else localStorage.removeItem(COVER_KEY); } catch { /* this device keeps nothing */ }
+});
+if (COVER) cover.showModal();
 
 if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__lowpoints = { map, state, client, refresh, selectDepression, guide, views, stormBar, tour };

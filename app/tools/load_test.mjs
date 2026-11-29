@@ -40,7 +40,7 @@ async function visit(browser, i, { blockHF = false } = {}) {
   page.on("requestfailed", (r) => { const x = reqs.get(r); if (x) { x.failed = r.failure()?.errorText; x.ms = Date.now() - x.t0; } });
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewport({ width: 1280, height: 800 });
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.guided", "1"); } catch { /* blank */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   const t = {}, start = Date.now();
   const ready = () => page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.regions.size > 0 && window.__lowpoints.state.loading === 0, { timeout: 180000, polling: 250 });
   let ok = true;

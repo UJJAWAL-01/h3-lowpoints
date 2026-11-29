@@ -3,8 +3,7 @@
 // A pack is gzip of: "H3LP", uint32 format version, uint32 header length, a JSON header, then the
 // arrays the header lists, little-endian, each starting on a multiple of 8 bytes.
 
-export const FORMAT = 2;
-const READS = [1, 2];          // format 2 adds target_id and target_region
+const READS = [1, 2];          // pack formats this reader reads; format 2 adds target_id and target_region
 
 const TYPES = {
   "<i8": BigInt64Array, "<u8": BigUint64Array, "<f4": Float32Array, "<f8": Float64Array,

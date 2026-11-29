@@ -18,13 +18,6 @@ export const WATER = {
   colours: ["#c9d5f1", "#a0b4e5", "#7491d6", "#4d6ec4", "#2c4fa6", "#163780"],
 };
 
-export function waterClass(w, level) {
-  const b = level === 10 ? WATER.depth.breaks : WATER.share.breaks;
-  let i = 0;
-  while (i < b.length && w >= b[i]) i++;
-  return i;
-}
-
 const VS = `#version 300 es
 uniform mat4 u_matrix; uniform int u_s0; uniform int u_s1; uniform float u_frac; uniform sampler2D u_water;
 uniform sampler2D u_prev; uniform float u_fade;          // the storm before, blended out over 0.4 s
