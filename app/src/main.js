@@ -11,6 +11,7 @@ import { viewBox } from "./map/viewbox.js";
 import { createGuide } from "./ui/guide.js";
 import * as f from "./ui/format.js";
 import * as panelView from "./ui/panel.js";
+import * as attrs from "./ui/attributes.js";
 import { setupSearch } from "./ui/search.js";
 import { setupSheet } from "./ui/sheet.js";
 import { createStormBar } from "./ui/storm-bar.js";
@@ -488,7 +489,9 @@ document.querySelector(".tabs").addEventListener("keydown", (e) => {      // arr
 function renderLayersState() {
   document.querySelectorAll('#pane-layers [data-act^="colour-"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.act === `colour-${state.colour}`)));
   document.querySelectorAll('#pane-layers [data-act^="show-"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.act === `show-${state.show}`)));
-  $("colour-note").textContent = panelView.colourNote(state.colour, views.effective !== "flat").replace(/\s+/g, " ");
+  const cn = panelView.colourNote(state.colour, views.effective !== "flat");
+  $("colour-note").textContent = cn;
+  $("colour-note").hidden = !cn;
 }
 // swatches beside each colouring: the colours the map draws with
 const SWATCH = { depth: INK, wet: EVIDENCE.wet.classes.map((c) => c[0]), flooded: EVIDENCE.flooded.classes.map((c) => c[0]),
@@ -595,14 +598,23 @@ function renderPanel() {
   measure();
 }
 
+async function copyText(text, done = "Copied.") {
+  try { await navigator.clipboard.writeText(text); toast(done); }
+  catch { toast(text.length > 200 ? "This browser did not allow copying." : text); }
+}
+
+// which folding sections are open stays the same from one depression to the next
+$("panel-body").addEventListener("toggle", (e) => {
+  const k = e.target.dataset?.fold;
+  if (k) panelView.foldToggled(k, e.target.open);
+}, true);
+
 $("panel").addEventListener("click", async (e) => {
   const el = e.target.closest("[data-act],[data-copy]");
   if (!el) return;
-  if (el.dataset.copy) {
-    try { await navigator.clipboard.writeText(el.dataset.copy); toast("Copied."); } catch { toast(el.dataset.copy); }
-    return;
-  }
+  if (el.hasAttribute("data-copy")) { copyText(el.dataset.copy); return; }
   const act = el.dataset.act;
+  const d = state.selected?.data;
   if (act === "close") clearSelection();
   else if (act === "about") openAbout();
   else if (act === "disclaimer") openAbout("disclaimer");
@@ -616,11 +628,12 @@ $("panel").addEventListener("click", async (e) => {
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
     map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
       { padding: fitPadding(), duration: reduced() ? 0 : 900 });
-  } else if (act === "share") {
-    try { await navigator.clipboard.writeText(location.href); toast("Link copied."); } catch { toast(location.href); }
-  } else if (act === "retry" && state.selected) selectDepression(state.selected.region, state.selected.index);
-  else if (act === "python-dep" && state.selected?.data) openPython("depression", state.selected.data);
-  else if (act === "tour" && TOURS[el.dataset.k]) startTour(el.dataset.k);
+  } else if (act === "share") copyText(location.href, "Link copied.");
+  else if (act === "copy-geojson" && d) copyText(attrs.geojson(d), `GeoJSON copied: ${f.int(d.cellCount)} hexagon${d.cellCount === 1 ? "" : "s"} and every attribute.`);
+  else if (act === "copy-csv" && d) copyText(attrs.csv(d), "CSV copied: a header line and one row.");
+  else if (act === "copy-json" && d) copyText(attrs.json(d), "JSON copied.");
+  else if (act === "retry" && state.selected) selectDepression(state.selected.region, state.selected.index);
+  else if (act === "python-dep" && d) openPython("depression", d);
   else if (act === "python-storm" && stormBar.summary?.box) openPython("storm", stormBar.summary.box);
 });
 
@@ -784,8 +797,8 @@ function measure() {
   const top = $("top").getBoundingClientRect().height;
   document.documentElement.style.setProperty("--top-h", `${Math.round(top)}px`);
   if (sheet.phone) {
-    const tabs = document.querySelector(".tabs").getBoundingClientRect();
-    const peek = tabs.bottom - $("panel").getBoundingClientRect().top + 58;
+    const notice = document.querySelector(".side-notice").getBoundingClientRect();   // under the tabs on a phone
+    const peek = notice.bottom - $("panel").getBoundingClientRect().top + 44;
     document.documentElement.style.setProperty("--sheet-peek", `${Math.max(110, Math.round(peek))}px`);
   }
 }
@@ -828,33 +841,33 @@ async function showExample() {
 
 const guide = createGuide([
   { title: "Welcome to Lowpoints",
-    text: "This map shows low ground where rain water collects, across the lower 48 US states. It is for exploring and learning, not for safety or other decisions. This short guide shows you how to use it; open it again any time with the Guide button." },
+    text: "Low ground where rain water collects, across the lower 48 US states. For exploring and learning, not for safety or other decisions." },
   { title: "Find a place", target: () => $("search-box"),
-    text: "Type a city or town and pick it from the list. The search runs on your device: nothing you type is sent anywhere." },
+    text: "Type a city or town and pick it. The search runs on your device: nothing you type is sent anywhere." },
   { title: "Layers: what the map shows", target: () => $("panel"),
     before: async () => { if (state.view !== "intro") clearSelection(); showTab("layers"); if (sheet.phone) sheet.set("half"); },
-    text: "Colour the hexagons by depth, or by what satellites saw (water seen 1984-2021, radar floods), or by the confidence grade. Below that: hide likely drained depressions, choose the level and the view, and switch the street map or the flood reports. The legend on the map says what the colours mean." },
+    text: "Colour the hexagons by depth, by what satellites saw, or by the grade. Hide likely drained depressions, choose the level and the view. The legend on the map explains the colours." },
   { title: "Choose the hexagon size", target: () => $("levels"), skip: () => sheet.phone,
     before: async () => showTab("layers"),
-    text: "Auto picks the size from your zoom. Country summarises large areas (H3 levels 4 to 6); Region, City and Street show single depressions (levels 8, 9 and 10). Choose one yourself to keep it." },
+    text: "Auto follows your zoom. Country sums up large areas (H3 levels 4 to 6); Region, City and Street show single depressions (levels 8, 9, 10)." },
   { title: "See it in 3D", target: () => $("views"), skip: () => sheet.phone,
     before: async () => showTab("layers"),
-    text: "Columns raise each hexagon by how deep or how much; Wells sink each depression below the map at street scale. Heights are exaggerated, and the map says by how much. Drag with the right mouse button or two fingers to tilt and turn." },
+    text: "Columns raise each hexagon; Wells sink each depression below the map. Heights are exaggerated, and the map says by how much." },
   { title: "Click a hexagon", target: () => $("panel"), before: showExample,
-    text: "We opened a depression in Houston for you. The Details tab says how much water it holds, which storm fills it and where the water goes next: plain words first, exact numbers below." },
+    text: "We opened a depression in Houston. The Details tab gives its key numbers and where its water goes; every attribute and its limits are one click away." },
   { title: "What the lines mean", target: selectionRect, before: showExample,
-    text: "Outlined hexagons: the selected depression (one depression can cover several hexagons). Blue arrows: where its water flows once it is full. Grey dotted lines: depressions that overflow into it. Point at any of them for a reminder; click a dot to follow the water." },
+    text: "Outlined: the selected depression. Blue arrows: where its water flows once full. Grey dotted lines: depressions that overflow into it. Click a dot to follow the water." },
   { title: "Run a storm", target: () => $("panel"),
     before: async () => { if (state.view !== "intro") clearSelection(); if (!isDetail(state.res)) await showExample(); clearSelection(); showTab("storm"); if (sheet.phone) sheet.set("half"); if (!stormBar.active) stormBar.open(); await new Promise((r) => setTimeout(r, 400)); },
-    text: "The Storm tab runs the rain simulator. Choose a storm by how rare it is (the 10-year storm, from NOAA Atlas 14 for this place) or by how much rain, how long it lasts, and how wet the ground was before." },
+    text: "Choose a storm by how rare it is (NOAA Atlas 14) or by how much rain, how long it lasts, and how wet the ground was before." },
   { title: "Watch it fill", target: () => $("storm"), before: async () => { if (sheet.phone) sheet.set("peek"); },
-    text: "Press Play: rain falls from none to the whole storm and the depressions fill, deeper blue for deeper water. The slider runs through the storm's hours, with the rain fallen so far; rain comes as it does in this region's storms (NOAA Atlas 14), most of it in the middle. Overflowing depressions send thin blue lines to the next one." },
+    text: "Press Play: the depressions fill as the rain falls, deeper blue for deeper water, in the pattern of this region's storms. Thin blue lines show overflow." },
   { title: "What the storm did", target: () => $("panel"), before: async () => { showTab("storm"); if (sheet.phone) sheet.set("half"); },
-    text: "Under the settings, the Storm tab counts what is full, what overflows and how much water is held in this view, at the point the slider is on. Click a depression for its own gauge. What the model leaves out (drains, pumps, soaking in) is listed under the figures." },
+    text: "The Storm tab counts what is full and what overflows in this view. What the model leaves out (drains, pumps, soaking in) is listed under the figures." },
   { title: "Map tools", target: () => document.querySelector(".tools"),
-    text: "Zoom in and out, go to your location, see the whole country, and set north up again after tilting in 3D. On a computer, the bar along the bottom gives the position and H3 cell under the pointer, the zoom and a scale." },
+    text: "Zoom, find your location, see the whole country, set north up. The bar along the bottom gives the position and H3 cell under the pointer." },
   { title: "Come back any time", target: () => $("guide-open"),
-    text: "Press Guide to see this again. About has the sources, method and limits, and m switches metres and feet. In the Details tab, Copy link shares exactly what you are looking at." },
+    text: "Guide shows this again; About has the sources, method and limits; m switches metres and feet. Copy link shares exactly what you see." },
 ]);
 $("guide-open").onclick = () => guide.start();
 

@@ -112,6 +112,8 @@ try {
   await page.evaluate((r, i) => window.__lowpoints.selectDepression(r, i), fc.region, f.r);
   await page.waitForFunction(() => window.__lowpoints.state.selected?.data, { timeout: 60000, polling: 300 });
   await sleep(800);
+  await page.click('#panel-body details[data-fold="seen"]:not([open]) > summary').catch(() => {});   // the fold, as a reader opens it
+  await sleep(200);
   page_.panel = await page.evaluate(() => document.querySelector("#panel-body .evidence")?.innerText || "");
   page_.panelHasYear = fc.days.every((d) => page_.panel.includes(d.slice(0, 4)));
   await page.screenshot({ path: join(outDir, "panel_flooded.png") });

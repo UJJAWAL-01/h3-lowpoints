@@ -176,9 +176,10 @@ try {
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.overviewKey, { timeout: 60000 }).catch(() => {});
     await sleep(2000);
-    return page.evaluate(() => ({ overviewDrawn: !!window.__lowpoints.state.overviewKey,
+    const r = await page.evaluate(() => ({ overviewDrawn: !!window.__lowpoints.state.overviewKey,
       hexagonsRendered: window.__lowpoints.map.queryRenderedFeatures({ layers: ["overview-fill"] }).length,
       toast: document.getElementById("toast").innerText }));
+    return { ...r, ok: r.overviewDrawn && r.hexagonsRendered > 0 };
   });
 
   // 8. a missing overview file: a message, no crash
@@ -230,7 +231,8 @@ try {
   // 11. level buttons pressed fast, then zoom across families
   await scenario("11_level_pins", async (page) => {
     await open(page, base);
-    for (const v of ["10", "4", "8", "auto", "6", "9", "5", "10", "auto", "8"]) {
+    await page.click("#tab-layers");
+    for (const v of ["10", "country", "8", "auto", "country", "9", "country", "10", "auto", "8"]) {
       await page.click(`#levels button[data-level="${v}"]`);
       await sleep(120);
     }
@@ -247,9 +249,10 @@ try {
     await open(page, `${base}#map=15/29.7604/-95.3698&d=84446cbffffffff.11104772`);
     await page.waitForFunction(() => window.__lowpoints.state.selected?.data, { timeout: 30000 });
     await sleep(500);
-    const metric = await page.$eval("#panel-body", (e) => e.innerText.match(/Water can stand up to ([^ ]+ [a-z]+)/)?.[1]);
+    const depth = () => page.$eval('#panel-body [data-k="depth"] dd', (e) => e.firstChild.textContent.trim());
+    const metric = await depth();
     await page.click("#units"); await sleep(300);
-    const us = await page.$eval("#panel-body", (e) => e.innerText.match(/Water can stand up to ([^ ]+ [a-z]+)/)?.[1]);
+    const us = await depth();
     await page.click("#units"); await sleep(300);
     return { metric, us, ok: /m$/.test(metric || "") && /ft$/.test(us || "") };
   });
@@ -281,6 +284,7 @@ try {
   await scenario("14_basemap_spam", async (page) => {
     await open(page, `${base}#map=15/29.7604/-95.3698&d=84446cbffffffff.11104772`);
     await page.waitForFunction(() => window.__lowpoints.state.selected?.data, { timeout: 30000 });
+    await page.click("#tab-layers");                                   // the switch is in the Layers tab
     for (let k = 0; k < 7; k++) { await page.click("#basemap"); await sleep(80); }
     await sleep(2500);
     await settle(page);
@@ -375,3 +379,7 @@ try {
   server.kill();
 }
 writeFileSync(join(outDir, "stress_report.json"), JSON.stringify(report, null, 1));
+// a scenario that crashed, or failed its own check, fails the run (expected errors are part of some scenarios)
+const bad = Object.entries(report).filter(([, r]) => r.crashed || r.ok === false).map(([k]) => k);
+console.log(JSON.stringify({ pass: !bad.length, bad }));
+process.exit(bad.length ? 1 : 0);

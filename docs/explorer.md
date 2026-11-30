@@ -21,11 +21,12 @@ of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the
     depressions to show (all, hide likely drained, grade A or B only), the level, the view (flat,
     columns, wells), the quiet or detailed street map, and the flood reports.
   - **Storm**: the rain simulator's settings and its result for the view.
-  - **Details**: the selected depression or hexagon. With nothing selected: the national figures,
-    the tours and the links. A dot on the tab marks a selection.
+  - **Details**: the selected depression or hexagon. With nothing selected: the national figures
+    and the links. A dot on the tab marks a selection.
 
   The line "For exploration only. Not a flood map, forecast or advice." stays at the foot of the
-  sidebar, with the disclaimer. At its top, **m** / **ft** switches the units, **Tour** starts a
+  sidebar (on a phone, just under the tabs, so it shows with the sheet lowered or raised), with
+  the disclaimer. At its top, **m** / **ft** switches the units, **Tour** starts a
   guided tour of New York City or Austin, **Guide** opens the guide and **About** has the sources,
   method, evidence and disclaimer.
 - **On the map**: zoom, north up (shown when the map is tilted or turned), your location and the whole country, top right;
@@ -67,19 +68,53 @@ collected it) and are drawn pale. The 3D views keep the depth colours.
 
 ## A depression
 
-Click a hexagon to open its depression. The Details tab gives, in plain words first:
+Click a hexagon to open its depression in the Details tab, as a place card:
 
-| Item | Meaning |
+- **The heading**: the dataset id (click it to copy) and the badges below.
+- **Six key numbers**: volume, depth below the rim and area, all when full; the storm that fills
+  it; the land draining into it (its catchment); the grade. Each in both unit systems.
+- **One line on where the water goes** once it is full.
+- **Zoom to it, Copy link, Copy as GeoJSON, Do this in Python.**
+- **Folding sections**, one click away: **Where the water goes** (the lines on the map and how
+  they are worked out), **What satellites saw**, **All attributes** and **Method and limits** (how
+  depth is measured, what the badges mean, the sources and what the studies found). Which sections
+  are open stays the same from one depression to the next (stored in the browser only).
+
+**All attributes** lists every value the explorer holds for the depression, each with a button that
+copies its raw value; **Copy as CSV** and **Copy as JSON** copy them all at once, and **Copy as
+GeoJSON** copies the depression's hexagons as one MultiPolygon with every attribute. Copies hold the
+raw values in metres, square metres, cubic metres and millimetres, with a `source` field (in
+GeoJSON, `attribution`) that credits the dataset: "h3-lowpoints dataset 0.4,
+doi:10.5281/zenodo.24382887, CC BY 4.0". Field names are the dataset's columns
+([Outputs](outputs.md)) where the value is one:
+
+| Field | Meaning |
 |---|---|
-| Holds | Volume of water when full (m³ and gallons) |
-| Depth and area when full | At the lowest point; the area under water when full |
-| Rim and lowest ground | Both above sea level (NAVD 88); depth = rim minus lowest ground |
-| Storm that fills it | The smallest NOAA Atlas 14 24-hour storm (1 to 1,000 years) that fills it, counting water from upstream |
-| Rain that fills it from its own land alone | Without water from depressions upstream |
-| Land draining into it, curve number | Its catchment, and how much rain runs off it (SCS curve number, 0-100) |
-| Where it overflows | The overflow path, depression to depression, drawn straight between lowest points (blue arrows); depressions overflowing into it (grey dotted lines) |
-| Nearest major road | From its lowest point, US Census TIGER/Line 2024 primary and secondary roads |
-| What satellites saw | In how many clear years Landsat saw it wet (first and last year, wettest month), or why the record cannot tell; in how many sampled radar scenes it was seen and flooded, with the dates; its grade and the reasons (depth against the terrain's 1 m error, road-dam and bridge flags, water seen). Text only: Landsat gives years, not dates, and flood-day photos are mostly cloud |
+| `id` | The dataset id |
+| `max_depth_m`, `area_m2`, `volume_m3` | Depth at the lowest point, area and volume, when full |
+| `water_level_m`, `ground_m` | The rim, where water spills out, and the lowest ground, both above sea level (NAVD 88); depth = rim minus ground (`ground_m` here is rim minus depth: within 1 cm of the dataset's) |
+| `catchment_area_m2`, `curve_number` | The land draining into it, and how much rain runs off it (SCS curve number, 0-100) |
+| `fills_in_years` | The smallest NOAA Atlas 14 24-hour storm (1 to 1,000 years) that fills it, counting water from upstream; `inf` when none does, empty when not known (Washington and Oregon, or land cover or soil missing upstream) |
+| `rain_to_fill_mm` | Rain that fills it from its own land alone, without water from upstream |
+| `spill_to` | The depression its overflow reaches first; 0 when it leaves the mapped land; empty when the path is not drawn that far |
+| `drained`, `landlocked` | The drainage flags ([Susceptibility](susceptibility.md)) |
+| `water_class`, `wet_years`, `clear_years`, `first_wet_year`, `last_wet_year`, `wettest_month` | What Landsat saw, 1984-2021 ([Seen wet and seen flooded](water-history.md)) |
+| `scenes_observed`, `scenes_flooded` | Sampled radar scenes (Copernicus GFM, 2015-2025) that saw it, and that saw it flooded |
+| `grade`, `base_grade`, `road_dam`, `breached_depth_m`, `bridge_crossing` | The confidence grade and its flags ([Confidence grade](confidence.md)) |
+| `h3_lowpoint` | The H3 level-10 cell of its lowest point |
+
+And values the explorer works out itself:
+
+| Field | Meaning |
+|---|---|
+| `upstream_count` | Depressions in its area whose overflow comes into it (water from neighbouring areas is noted beside it) |
+| `cells` | H3 level-10 hexagons it covers |
+| `road_m`, `road_class` | Distance from its lowest point to the nearest major road (US Census TIGER/Line 2024 primary and secondary roads; empty beyond 100 m), and the road class: 0 none within 30 m, 1 on a major road, 2 road cut or underpass |
+| `flood_days` | The days radar saw it flooded, joined by `;` |
+| `cell_lat`, `cell_lon` | The centre of the H3 level-10 cell of its lowest point (not the lowest point itself) |
+
+What satellites saw is text only: Landsat gives years, not dates, and flood-day photos are mostly
+cloud.
 
 Badges:
 
@@ -90,6 +125,8 @@ Badges:
   road within 30 m of where it overflows ([Susceptibility](susceptibility.md)).
 - **Landlocked**: no sign of drainage in mapped lines (not proof that none exists).
 - **Shallow**: less than 1 m deep, within the elevation model's error.
+- **Seen flooded**, **Seen wet**: a sampled radar scene showed water on it, or Landsat did in at
+  least one clear year.
 
 **Show: All depressions / Hide likely drained / Grade A or B only.** The second hides the likely
 drained and the road features; the third shows only depressions graded A or B (those without
@@ -217,7 +254,7 @@ GitHub account).
 
 ## Tours
 
-**Take a tour** (the Tour button at the top of the sidebar, the cover, the Details tab when nothing is selected, or the link `#tour=nyc` /
+**Take a tour** (the Tour button at the top of the sidebar, the cover, or the link `#tour=nyc` /
 `#tour=austin`) runs the explorer by itself through New York City or Austin, in 12 chapters:
 the country, finding a place, the levels, basemaps and units, one depression and where its water
 goes, roads and drains, a storm played hour by hour, a storm by amount on dry ground, Wells in 3D,
@@ -273,7 +310,7 @@ box ([Accuracy and limits](limitations.md)).
 
 ## Evidence
 
-Every panel ends with its source and one line on what the studies found for what it shows: a
+Every panel's Method and limits section has its source and one line on what the studies found for what it shows: a
 depression (flood reports against the 2-year storm and against landlocked or drained), an area
 (the 30 m data against 1 m lidar) or a storm (predicted standing water against reports in ten
 storms). About has the full table, negative results included. The text comes from
@@ -336,6 +373,7 @@ Every check below runs in a real browser (headless Chrome) against the same data
 | Tours: every chapter, caption and control, phone, reduced motion | `app/tools/tour_test.mjs` |
 | The app in general: errors, links, keyboard, accessibility (axe), the cover | `app/tools/ui_test.mjs`, `stress_test.mjs` |
 | Nothing in the sidebar is wider than its box or cut, at four window widths | `app/tools/panel_fit.mjs` |
+| The shorter text hides nothing: every caveat of the earlier panels can still be read (a fixed list); a place card has at most 40 words above its folding sections; the "not a flood map" line is on screen in every tab, computer and phone | `app/tools/caveat_audit.mjs` |
 | The map still starts when the data host fails late, under a busy CPU (36 loads) | `app/tools/basemap_race.mjs` |
 | A storm played in Flat, Columns and Wells: errors, frame times, screenshots | `app/tools/storm_smoke.mjs` |
 | The public site as a visitor gets it, desktop and phone (release check) | `app/tools/live_check.mjs` |

@@ -1,4 +1,6 @@
-// What the side panel (or bottom sheet) says. Plain sentences first, the numbers below them.
+// What the Details and Storm tabs say: the key numbers first, one plain line, and the rest in
+// folding sections one click away (Where the water goes, What satellites saw, All attributes,
+// Method and limits).
 
 import { EARTH } from "../map/heights.js";
 import { evidenceLegendHtml, legendHtml } from "../map/layers.js";
@@ -8,6 +10,8 @@ import { STEPS, fallen } from "./storm-bar.js";
 import { duration, timeAt } from "../temporal.js";
 import { noteHtml } from "./evidence.js";
 import { viewTooLarge } from "./python.js";
+import * as attrs from "./attributes.js";
+import { DATASET } from "../config.js";
 
 const both = (x) => `${f.esc(x.main)}${x.alt ? ` <small>${f.esc(x.alt)}</small>` : ""}`;
 const inline = (x) => `${f.esc(x.main)}${x.alt ? ` (${f.esc(x.alt)})` : ""}`;
@@ -33,9 +37,7 @@ export function intro(nat, mode, res, heightNote = "") {
     ${heightNote ? `<p class="note"><strong>3D:</strong> ${f.esc(heightNote)}</p>` : ""}
     <p class="note">${hint}</p>
     ${mode === "detail" ? '<div class="row"><button class="btn primary" data-act="storm-open">Run a storm here</button></div>' : ''}
-    <div class="tour-offer"><span class="label">Take a tour</span><p class="note">The app runs itself through every feature, in about 3 minutes.</p>
-      <div class="row"><button class="btn" data-act="tour" data-k="nyc">New York City</button><button class="btn" data-act="tour" data-k="austin">Austin</button></div></div>
-    ${source("cell")}
+    <div class="folds">${fold("method", "Method and limits", source("cell"))}</div>
     ${foot()}`;
 }
 
@@ -59,65 +61,89 @@ export function overviewCell(p, res) {
       <dt>Water held when all are full</dt><dd>${both(f.volume(p.v))}</dd>
       <dt>Cell</dt><dd><button class="copy" data-copy="${f.esc(p.h)}" title="Copy">${f.esc(p.h)}</button></dd>
     </dl>
-    ${p.eh != null ? `<dl class="facts evidence">
+    <div class="row"><button class="btn primary" data-act="zoom-cell">Zoom in here</button></div>
+    <div class="folds">
+      ${p.eh != null ? fold("seen", "What satellites saw", `<dl class="facts evidence">
       <dt>Seen wet by Landsat <small>(1984-2021)</small></dt><dd>${f.int(p.ewc)} <small>of ${f.int(p.eh)}</small></dd>
       <dt>Seen flooded by radar <small>(sample of 394 scenes, 2015-2025)</small></dt><dd>${f.int(p.efc)} <small>of ${f.int(p.eoc)} the radar saw</small></dd>
       <dt>Grade A · B · C · D</dt><dd>${f.int(p.eA)} · ${f.int(p.eB)} · ${f.int(p.eC)} · ${f.int(p.eD)}</dd>
-      <dt>Likely held by a road embankment</dt><dd>${f.int(p.er)}</dd></dl>` : ""}
-    <p class="note">Counts are of depressions whose lowest point lies in this hexagon. Hexagons at coasts and borders are partly outside the data.</p>
-    <div class="row"><button class="btn primary" data-act="zoom-cell">Zoom in here</button></div>
-    ${source("cell")}`;
+      <dt>Likely held by a road embankment</dt><dd>${f.int(p.er)}</dd></dl>`, `${f.int(p.ewc)} seen wet`) : ""}
+      ${fold("method", "Method and limits", `<p>Counts are of depressions whose lowest point lies in this hexagon. Hexagons at coasts and borders are partly outside the data.</p>${source("cell")}`)}
+    </div>`;
+}
+
+// ------------------------------------------------------------------ the place card
+// Folding sections. Which ones are open is kept across selections, and on this device.
+export const folds = new Set((() => { try { return JSON.parse(localStorage.getItem("lowpoints.folds") || "[]"); } catch { return []; } })());
+export function foldToggled(key, open) {
+  if (open) folds.add(key); else folds.delete(key);
+  try { localStorage.setItem("lowpoints.folds", JSON.stringify([...folds])); } catch { /* this device keeps nothing */ }
+}
+const fold = (key, title, body, hint = "") => `<details class="fold" data-fold="${key}"${folds.has(key) ? " open" : ""}>
+  <summary><span>${title}</span>${hint ? `<small>${hint}</small>` : ""}</summary><div class="fold-body">${body}</div></details>`;
+const key = (k, label, value) => `<div class="key" data-k="${k}"><dt>${label}</dt><dd>${value}</dd></div>`;
+const COPY_ICON = `<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 9V2.5a1 1 0 0 1 1-1H9" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
+
+// The badges a depression carries, with what each one means (shown again in Method and limits,
+// where a phone can read it: phones have no hover)
+function badges(d) {
+  const B = [];
+  if (d.road === 2) B.push({ cls: "solid", name: "Road cut or underpass", means: `Its lowest point is ${f.int(d.roadM)} m from a major road (US Census TIGER 2024) and it lies along the road: a road cut, underpass or ramp. Storm drains usually empty these, but drains are not in the data, and underpasses can still flood when drains are overwhelmed.` });
+  else if (d.road === 1) B.push({ cls: "", name: "On a major road", means: `Its lowest point is ${f.int(d.roadM)} m from a major road (US Census TIGER 2024): storm drains may empty it; drains are not in the data.` });
+  if (d.landlocked && !d.road) B.push({ cls: "solid", name: "Landlocked", means: "No sign of drainage in mapped lines: no stream, ditch or canal within 30 m of its lowest point, and no highway or ramp within 30 m of where it overflows. Not proof that none exists." });
+  else if (d.drained) B.push({ cls: "", name: "Likely drained", means: "A mapped stream, ditch or canal within 30 m of its lowest point, or a highway or ramp within 30 m of where it overflows." });
+  if (d.depth < 1) B.push({ cls: "", name: "Shallow", means: "The 30 m elevation model's vertical error is about 0.5 to 1 m: a depression this shallow may not exist on the ground." });
+  if (d.evidence && d.radarFlooded) B.push({ cls: "water", name: "Seen flooded", means: "A radar flood map (Copernicus GFM sample, 2015-2025) showed water on it: see What satellites saw." });
+  else if (d.evidence && d.wclass >= 4) B.push({ cls: "water", name: "Seen wet", means: "Landsat saw water on it in at least one clear year (JRC Global Surface Water, 1984-2021): see What satellites saw." });
+  return B;
+}
+
+function whereGoes(d) {
+  if (d.target >= 0 && d.targetLowLngLat) {
+    const dist = f.distance(f.metres([d.lon, d.lat], d.targetLowLngLat));
+    return `When full, it overflows into another depression ${inline(dist)} to the ${f.compass([d.lon, d.lat], d.targetLowLngLat)}${d.chainSteps > 1 ? `, and on through ${d.chainSteps - 1} more` : ""}${d.chainCut ? ", then on further than is drawn" : d.chainLeaves ? ", then off the mapped land (into open water or past the edge of the data)" : ""}.`;
+  }
+  return "When full, its water leaves the mapped land: into open water (a river, lake or the sea) or past the edge of the data.";
 }
 
 export function depression(d, extra = "") {
-  const deep = f.depth(d.depth), wide = f.area(d.area), holds = f.volume(d.volume);
-  const rain = f.rain(d.rainToFill);
-  const storm = f.fillsIn(d.fillsInYears);
-  const fills = f.esc(storm.text);
-  let where;
-  if (d.target >= 0 && d.targetLowLngLat) {
-    const dist = f.distance(f.metres([d.lon, d.lat], d.targetLowLngLat));
-    where = `When full, it overflows into another depression ${inline(dist)} to the ${f.compass([d.lon, d.lat], d.targetLowLngLat)}${d.chainSteps > 1 ? `, and on through ${d.chainSteps - 1} more` : ""}${d.chainCut ? ", then on further than is drawn" : d.chainLeaves ? ", then off the mapped land (into open water or past the edge of the data)" : ""}.`;
-  } else {
-    where = "When full, its water leaves the mapped land: into open water (a river, lake or the sea) or past the edge of the data.";
-  }
-  const road = d.road === 2
-    ? `<span class="badge solid" title="Its lowest point is ${f.int(d.roadM)} m from a major road (US Census TIGER 2024) and it lies along the road: a road cut, underpass or ramp. Storm drains usually empty these, but drains are not in the data, and underpasses can still flood when drains are overwhelmed.">Road cut or underpass</span>`
-    : d.road === 1 ? `<span class="badge" title="Its lowest point is ${f.int(d.roadM)} m from a major road (US Census TIGER 2024): storm drains may empty it; drains are not in the data.">On a major road</span>` : "";
-  const status = d.landlocked && !d.road
-    ? `<span class="badge solid" title="No sign of drainage in mapped lines: no stream, ditch or canal within 30 m of its lowest point, and no highway or ramp within 30 m of where it overflows. Not proof that none exists.">Landlocked</span>`
-    : d.drained ? `<span class="badge" title="A mapped stream, ditch or canal within 30 m of its lowest point, or a highway or ramp within 30 m of where it overflows">Likely drained</span>` : "";
-  const shallow = d.depth < 1
-    ? `<span class="badge" title="The 30 m elevation model's vertical error is about 0.5 to 1 m: a depression this shallow may not exist on the ground">Shallow</span>` : "";
-  const up = d.upstream || d.receivesOutside
-    ? `<dt>Depressions overflowing into it</dt><dd>${f.int(d.upstream)}${d.receivesOutside ? " <small>and some from neighbouring areas</small>" : ""}</dd>`
-    : "";
-  return `<div class="kicker"><span class="label">Depression</span>${CLOSE}</div>
-    <h2>Holds <em>${f.esc(holds.main)}</em> of water</h2>
-    <div class="row">${road}${status}${shallow}</div>
-    <p class="say">Water can stand up to <strong>${inline(deep)}</strong> deep over <strong>${inline(wide)}</strong>. ${fills}</p>
-    <p class="say">${where}</p>
-    ${evidenceBlock(d)}
-    ${extra}
-    ${mapKey(d)}
-    <dl class="facts">
-      <dt>Depth when full <small>(below its rim)</small></dt><dd>${both(deep)}</dd>
-      ${d.extras ? `<dt>Rim, where water spills out <small>(above sea level, NAVD 88)</small></dt><dd>${both(f.elevation(d.rimM))}</dd>
-      <dt>Lowest ground <small>(above sea level)</small></dt><dd>${both(f.elevation(d.groundM))}</dd>
-      <dt>Nearest major road <small>(from the lowest point; Census TIGER 2024)</small></dt><dd>${Number.isFinite(d.roadM) ? both(f.distance(d.roadM)) : "over 100 m"}</dd>` : ""}
-      <dt>Area when full</dt><dd>${both(wide)}</dd>
-      <dt>Volume when full</dt><dd>${both(holds)}</dd>
-      <dt>Land draining into it</dt><dd>${both(f.area(d.catchment))}</dd>
-      <dt>Curve number <small>(how much rain runs off, 0-100)</small></dt><dd>${Number.isFinite(d.curveNumber) ? d.curveNumber.toFixed(0) : "–"}</dd>
-      <dt>Storm that fills it <small>(24 h, NOAA Atlas 14, with upstream water)</small></dt><dd>${f.esc(storm.short)}</dd>
-      <dt>Rain that fills it from its own land alone</dt><dd>${both(rain)}</dd>
-      ${up}
-      <dt>Lowest point <small>(centre of its H3 res-10 cell)</small></dt><dd>≈ ${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}<small><button class="copy" data-copy="${f.esc(d.low)}" title="Copy the cell id">${f.esc(d.low)}</button></small></dd>
-      <dt>Dataset id</dt><dd><button class="copy" data-copy="${f.esc(d.id)}" title="Copy">${f.esc(d.id)}</button></dd>
+  const holds = f.volume(d.volume), storm = f.fillsIn(d.fillsInYears), B = badges(d);
+  const fills = storm.short === "none" ? `none <small>not even the 1,000-year storm</small>`
+    : storm.short === "unknown" ? `unknown <small>see All attributes</small>` : `${f.esc(storm.short)} <small>24-hour storm</small>`;
+  const grade = d.grade ? `${"ABCD"[d.grade - 1]} <small>A best, D least sure</small>`
+    : `– <small>${d.evidence ? "no evidence" : "evidence not loaded"}</small>`;
+  return `<div class="kicker"><h2 class="label">Depression <button class="copy" data-copy="${f.esc(d.id)}" title="Copy the dataset id" aria-label="Copy the dataset id ${f.esc(d.id)}">${f.esc(d.id)}</button></h2>${CLOSE}</div>
+    ${B.length ? `<div class="row badges">${B.map((b) => `<span class="badge ${b.cls}" title="${f.esc(b.means)}">${b.name}</span>`).join("")}</div>` : ""}
+    <dl class="keys">
+      ${key("volume", "Volume", both(holds))}
+      ${key("depth", "Depth <small>below rim</small>", both(f.depth(d.depth)))}
+      ${key("area", "Area", both(f.area(d.area)))}
+      ${key("storm", "Fills in", fills)}
+      ${key("catchment", "Catchment", both(f.area(d.catchment)))}
+      ${key("grade", "Grade", grade)}
     </dl>
-    <p class="note">Depths are measured down from the depression's rim, the level at which water spills out (USGS 3DEP 30 m bare-earth elevation; vertical error about 0.5 to 1 m). Storm drains, sewers, culverts and pumps are not in the data: in cities, many deep depressions are road cuts, underpasses or ramps that drains keep dry.</p>
-    <div class="row"><button class="btn" data-act="zoom-dep">Zoom to it</button><button class="btn" data-act="share">Copy link</button><button class="btn" data-act="python-dep">Do this in Python</button></div>
-    ${source("depression")}`;
+    <p class="say where">${whereGoes(d)}</p>
+    ${extra}
+    <div class="row actions"><button class="btn" data-act="zoom-dep">Zoom to it</button><button class="btn" data-act="share">Copy link</button><button class="btn" data-act="copy-geojson">Copy as GeoJSON</button><button class="btn" data-act="python-dep">Do this in Python</button></div>
+    <div class="folds">
+      ${fold("water", "Where the water goes", mapKey(d))}
+      ${d.evidence ? fold("seen", "What satellites saw", evidenceBody(d), seenHint(d)) : ""}
+      ${fold("attrs", "All attributes", attrTable(d))}
+      ${fold("method", "Method and limits", `<p>Depths are measured down from the depression's rim, the level at which water spills out (USGS 3DEP 30 m bare-earth elevation; vertical error about 0.5 to 1 m). Storm drains, sewers, culverts and pumps are not in the data: in cities, many deep depressions are road cuts, underpasses or ramps that drains keep dry.</p>
+        ${B.length ? `<ul class="meanings">${B.map((b) => `<li><strong>${b.name}:</strong> ${f.esc(b.means)}</li>`).join("")}</ul>` : ""}
+        ${source("depression")}`)}
+    </div>`;
+}
+
+function attrTable(d) {
+  return `<table class="attrs"><tbody>${attrs.rows(d).map((r) => {
+    const raw = attrs.rawText(r), names = Object.keys(r.fields);
+    return `<tr><th scope="row">${r.label}<code>${names.join(" · ")}</code></th>
+      <td>${r.html}${r.note ? `<small class="why">${f.esc(r.note)}</small>` : ""}</td>
+      <td>${raw ? `<button class="copy-row" data-copy="${f.esc(raw)}" aria-label="Copy ${names.join(" and ")}" title="Copy the raw value">${COPY_ICON}</button>` : ""}</td></tr>`;
+  }).join("")}</tbody></table>
+    <p class="note">Copies hold the raw values, in metres, square metres, cubic metres and millimetres, as the dataset does.</p>
+    <div class="row"><button class="btn" data-act="copy-csv">Copy as CSV</button><button class="btn" data-act="copy-json">Copy as JSON</button></div>`;
 }
 
 function mapKey(d) {
@@ -127,7 +153,7 @@ function mapKey(d) {
     once it is full, through ${d.chainSteps === 1 ? "the next depression" : `${d.chainSteps} depressions in turn`}${d.chainCut ? ", then on further than is drawn" : d.chainLeaves ? ", then off the mapped land (into open water or past the edge of the data)" : ""}. Click a dot to open that depression.</span></li>`);
   if (d.upstream) rows.push(`<li><i class="k k-up" aria-hidden="true"></i><span><strong>Grey dotted lines:</strong> ${d.upstream === 1 ? "a depression" : `${f.int(d.upstream)} depressions`}
     that overflow into this one. Click a line to open it.</span></li>`);
-  const how = d.chainSteps || d.upstream ? `<details class="how"><summary>How are these lines worked out?</summary>
+  const how = d.chainSteps || d.upstream ? `<span class="label">How the lines are worked out</span>
     <p>They come from the elevation model, not from observed floods. The h3-lowpoints library
     analysed the USGS 3DEP 30 m elevation model of the whole country: when a depression is full,
     its water leaves at the lowest point of its rim and runs downhill, each step to the steepest
@@ -135,24 +161,24 @@ function mapKey(d) {
     next on the path.</p>
     <p>For clarity the lines are drawn <strong>straight</strong> between the depressions' lowest
     points; the real route follows the ground. Storm drains, pipes and culverts are not in the
-    elevation model, so in towns the water may really go elsewhere.</p>
-    <p><a href="https://ujjawal-01.github.io/h3-lowpoints/definition.html#catchments-and-spill" target="_blank" rel="noopener">The exact rules</a></p>
-  </details>` : "";
-  return `<div class="mapkey"><span class="label">On the map</span><ul>${rows.join("")}</ul>${how}</div>`;
+    elevation model, so in towns the water may really go elsewhere.
+    <a href="https://ujjawal-01.github.io/h3-lowpoints/definition.html#catchments-and-spill" target="_blank" rel="noopener">The exact rules</a></p>` : "";
+  return `<div class="mapkey"><span class="label">On the map</span><ul>${rows.join("")}</ul></div>${how}`;
 }
 
 // What satellites saw, and the grade (dataset 0.4). Text only: years and dates, no images.
-const MONTHS = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WCLASS = ["", "too small for the satellite record to tell (under 3 Landsat pixels)", "seen too seldom to tell (fewer than 20 clear years)",
-  "never seen wet", "seen wet in some years", "seen wet in at least half the years", "permanent water"];
-function evidenceBlock(d) {
-  if (!d.evidence) return "";
-  if (!d.wclass && !d.grade) return `<div class="evidence"><span class="label">What satellites saw</span>
+function seenHint(d) {
+  if (!d.wclass && !d.grade) return "no evidence";
+  if (d.radarFlooded) return "seen flooded";
+  return d.wclass >= 4 ? `seen wet ${f.int(d.wetYears)} of ${f.int(d.clearYears)} years` : d.wclass === 3 ? "never seen wet" : "cannot tell";
+}
+function evidenceBody(d) {
+  if (!d.wclass && !d.grade) return `<div class="evidence">
     <p class="note">No evidence for this depression: it was not found exactly the same in the run that collected it (about 1% of depressions).</p></div>`;
   const wet = d.wclass >= 4
-    ? `Seen wet by Landsat in <strong>${f.int(d.wetYears)} of ${f.int(d.clearYears)}</strong> clear years (first ${d.firstWet}, last ${d.lastWet})${d.wettestMonth ? `; water came back most often in ${MONTHS[d.wettestMonth]}` : ""}.`
+    ? `Seen wet by Landsat in <strong>${f.int(d.wetYears)} of ${f.int(d.clearYears)}</strong> clear years (first ${d.firstWet}, last ${d.lastWet})${d.wettestMonth ? `; water came back most often in ${attrs.MONTHS[d.wettestMonth]}` : ""}.`
     : d.wclass === 3 ? `Never seen wet by Landsat in ${d.clearYears != null ? `${f.int(d.clearYears)} clear years` : "the years it was seen"} (1984-2021). Short floods between passes and under cloud are missed: never seen wet is not never wet.`
-    : `Landsat: ${WCLASS[d.wclass]}.`;
+    : `Landsat: ${attrs.WATER_WORDS[d.wclass]}.`;
   const days = d.floodDays.map((x) => new Date(x + "T00:00:00Z").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }));
   const radar = d.radarFlooded
     ? `Seen <strong>flooded</strong> by radar ${d.radarObserved === 1 ? "in the one scene that saw it" : `in ${f.int(d.radarFlooded)} of the ${f.int(d.radarObserved)} scenes that saw it`}: ${days.map(f.esc).join(", ")}.`
@@ -164,7 +190,7 @@ function evidenceBlock(d) {
   if (d.bridge) why.push("a bridge passes over it");
   if (d.wclass >= 4 || d.radarFlooded) why.push("water was seen there, which raises the grade one level");
   const grade = d.grade ? `<strong>Grade ${"ABCD"[d.grade - 1]}</strong>: ${why.join("; ")}.` : "";
-  return `<div class="evidence"><span class="label">What satellites saw</span>
+  return `<div class="evidence">
     <p class="say">${wet}</p><p class="say">${radar}</p>${grade ? `<p class="say">${grade}</p>` : ""}
     <p class="note">Landsat: JRC Global Surface Water, 1984-2021, yearly. Radar: Copernicus GFM, a random sample of 394 scenes, 2015-2025; radar floods are mostly river floods.
       The grade sums up fixed checks and is not a validated probability. <a href="https://ujjawal-01.github.io/h3-lowpoints/water-history.html" target="_blank" rel="noopener">How</a> ·
@@ -174,14 +200,14 @@ function evidenceBlock(d) {
 // Where every number comes from, under every view
 export function source(kind) {
   if (kind === "storm") return `<div class="source"><span class="label">Source</span>
-    <p>Run in your browser with the same equations as the open-source h3-lowpoints library (checked to agree within 1e-6), on the national dataset version 0.4, <a href="https://doi.org/10.5281/zenodo.24382887" target="_blank" rel="noopener">doi:10.5281/zenodo.24382887</a>. Storm depths: NOAA Atlas 14.</p>
+    <p>Run in your browser with the same equations as the open-source h3-lowpoints library (checked to agree within 1e-6), on the national dataset version ${DATASET.version}, <a href="https://doi.org/${DATASET.doi}" target="_blank" rel="noopener">doi:${DATASET.doi}</a>. Storm depths: NOAA Atlas 14.</p>
     <p><a href="https://ujjawal-01.github.io/h3-lowpoints/limitations.html" target="_blank" rel="noopener">Limits</a> ·
       <button class="btn link" data-act="disclaimer">Not advice: disclaimer</button></p>${noteHtml("storm")}</div>`;
   const what = kind === "depression"
     ? "Computed by the open-source h3-lowpoints library from the USGS 3DEP 30 m elevation model, with land cover (Annual NLCD 2024), soils (USDA gNATSGO) and storms (NOAA Atlas 14)."
     : "Summed from every depression in the national dataset, computed from the USGS 3DEP 30 m elevation model.";
   return `<div class="source"><span class="label">Source</span>
-    <p>${what} Dataset version 0.4, <a href="https://doi.org/10.5281/zenodo.24382887" target="_blank" rel="noopener">doi:10.5281/zenodo.24382887</a>.</p>
+    <p>${what} Dataset version ${DATASET.version}, <a href="https://doi.org/${DATASET.doi}" target="_blank" rel="noopener">doi:${DATASET.doi}</a>.</p>
     <p><a href="https://ujjawal-01.github.io/h3-lowpoints/definition.html" target="_blank" rel="noopener">Method</a> ·
       <a href="https://ujjawal-01.github.io/h3-lowpoints/limitations.html" target="_blank" rel="noopener">Limits</a> ·
       <button class="btn link" data-act="disclaimer">Not advice: disclaimer</button></p>${noteHtml(kind)}</div>`;
@@ -196,11 +222,10 @@ export function failed(msg) {
     <div class="row"><button class="btn" data-act="retry">Try again</button></div>`;
 }
 
-// The note under Colour by (Layers tab): where each shading comes from, and what it is not
+// The line under Colour by (Layers tab) when the 3D views hide the chosen shading; where each
+// shading comes from is in the fold below it (index.html)
 export function colourNote(colour, earth) {
-  return `${earth && colour !== "depth" ? "The 3D views keep the depth colours; switch to Flat to see this shading. " : ""}Seen wet: Landsat, 1984-2021 (JRC Global
-    Surface Water). Seen flooded: radar flood maps, a sample of 394 scenes, 2015-2025 (Copernicus GFM). Grade: fixed checks, not a
-    validated probability. Zoomed out, the share of each hexagon's depressions.`;
+  return earth && colour !== "depth" ? "The 3D views keep the depth colours; switch to Flat to see this shading." : "";
 }
 
 // The legend card on the map: what the hexagons' colours mean now (or the storm's water)

@@ -44,7 +44,7 @@ async function open(hash = "#map=4/38/-97", { phone = false, reduce = false } = 
 const snap = (page) => page.evaluate(() => ({
   running: window.__lowpoints.tour.running, chapter: window.__lowpoints.tour.chapter, paused: window.__lowpoints.tour.paused,
   title: document.getElementById("tour-title")?.textContent || "", text: document.getElementById("tour-text")?.textContent || "",
-  panelH2: document.querySelector("#panel-body h2")?.textContent || "",
+  panelVolume: document.querySelector('#panel-body [data-k="volume"] dd')?.firstChild?.textContent.trim() || "",
   fill: document.querySelector("[data-sv=fill]")?.textContent || null,
 }));
 
@@ -66,7 +66,7 @@ async function fullRun(key, opts = {}) {
     }
     const cap = `${s.title} | ${s.text}`;
     if (cap !== last && s.text) {
-      last = cap; captions.push({ chapter: s.chapter, cap, panelH2: s.panelH2, fill: s.fill, t: Date.now() - start });
+      last = cap; captions.push({ chapter: s.chapter, cap, panelVolume: s.panelVolume, fill: s.fill, t: Date.now() - start });
       if (opts.phone && /Press Play/.test(cap)) {
         await sleep(1200);
         await page.screenshot({ path: join(out, `${tag}_storm.png`) });
@@ -78,7 +78,7 @@ async function fullRun(key, opts = {}) {
   const ms = Date.now() - start;
   const bad = captions.filter((c) => BAD.test(c.cap));
   const c4 = captions.find((c) => c.chapter === 3 && /holds/.test(c.cap));
-  const vol = c4 && /Holds\s+(.+?)\s+of water/.exec(c4.panelH2)?.[1];
+  const vol = c4 && c4.panelVolume;
   const c6 = captions.find((c) => c.chapter === 5 && /By the end/.test(c.cap));
   const r = {
     seconds: Math.round(ms / 1000), chapters: seen, allChapters: JSON.stringify(seen) === JSON.stringify([...Array(12).keys()]),

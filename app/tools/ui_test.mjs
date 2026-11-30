@@ -112,7 +112,7 @@ try {
     await run(name, { width: w, height: h, mobile, act: async (page) => {
       const steps = [];
       await page.click("#guide-open");
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < 16; k++) {                       // every step, then Done closes it
         await page.waitForFunction(() => { const c = document.querySelector(".guide-card"); return !c || !c.classList.contains("busy"); }, { timeout: 60000 });
         await new Promise((r) => setTimeout(r, 700));
         const card = await page.$(".guide-card");

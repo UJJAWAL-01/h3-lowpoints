@@ -1,6 +1,8 @@
 // Everything the app needs to know about where things are. Change hosts here, nowhere else.
 
 export const VERSION = "0.1.0";
+// the national dataset every number comes from
+export const DATASET = { version: "0.4", doi: "10.5281/zenodo.24382887" };
 
 
 // Data packs: tried in order; a host that fails is skipped for five minutes.

@@ -22,8 +22,8 @@ async function run(tag, viewport) {
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch { /* blank */ } });
   const t0 = Date.now();
   await page.goto(`${url}#map=14.6/40.54236/-74.17958`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('[data-act="tour"]', { timeout: 60000 });
-  r.tourButtons = await page.$$eval('[data-act="tour"]', (b) => b.map((x) => x.textContent));
+  await page.waitForSelector("#panel-body .folds", { timeout: 60000 });
+  r.tourButtons = await page.$$eval("#tour-menu [data-k]", (b) => b.map((x) => x.firstChild.textContent));
   r.panelMs = Date.now() - t0;
   r.credit = await page.$eval(".credit", (e) => e.textContent);
   // storm and Python
