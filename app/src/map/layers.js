@@ -1,13 +1,24 @@
-// Hexagon layers and their legends. One ink ramp for both scales; blue is kept for water.
+// Hexagon layers and their legends. One ochre-to-umber ramp for depth and share (flat and 3D);
+// ink greys for the grade; blue is kept for water.
 
-import { DEFAULT_EXAGGERATION, DEPTH_BREAKS, EARTH } from "./heights.js";
+import { DEFAULT_EXAGGERATION, DEPTH_BREAKS, RAMP } from "./heights.js";
 import { LABELS_FROM } from "./style.js";
 
 // Hexagons sit above the whole street map (labels stay on top); the selection sits above the
 // hexagons. HEX_TOP is an invisible marker layer between the two, so packs loaded later go under it.
 export const HEX_TOP = "hex-top";
 
+// the grade (A darkest) and the classes that carry no signal
 export const INK = ["#e9ebe7", "#d1d5d1", "#b3b9b5", "#8f9692", "#69706c", "#454b48", "#202422"];
+// lines of ours: hexagon edges, the ink of outlines, the blue of the water's path
+const EDGE = "#fbfaf6", OUTLINE = "#111315", HALO = "#ffffff", PATH = "#1d4fd8";
+const EDGE_WIDTH = ["interpolate", ["linear"], ["zoom"], 3, 0.2, 10, 0.5, 15, 0.7, 18, 1];
+const HOVER = ["case", ["boolean", ["feature-state", "hover"], false], 1, 0];
+// the hovered hexagon: an ink outline on a white halo, so it shows on pale and dark cells alike
+function hoverLayers(id, source, before) {
+  return [[{ id: `${id}-halo`, type: "line", source, paint: { "line-color": HALO, "line-width": 4.4, "line-opacity": HOVER } }, before],
+    [{ id: `${id}-hover`, type: "line", source, paint: { "line-color": OUTLINE, "line-width": 2, "line-opacity": HOVER } }, before]];
+}
 
 // Zoomed out: share of the hexagon that lies in depressions (national median about 1%)
 export const SHARE = { breaks: [0.0025, 0.005, 0.01, 0.025, 0.05, 0.1],
@@ -16,48 +27,48 @@ export const SHARE = { breaks: [0.0025, 0.005, 0.01, 0.025, 0.05, 0.1],
 export const DEPTH = { breaks: [0.25, 0.5, 1, 2, 4, 8], labelsM: ["0", "0.25", "0.5", "1", "2", "4", "8+"],
   labelsFt: ["0", "0.8", "1.6", "3.3", "6.6", "13", "26+"] };
 
-const step = (prop, b) => ["step", ["get", prop], INK[0], b[0], INK[1], b[1], INK[2], b[2], INK[3], b[3], INK[4], b[4], INK[5], b[5], INK[6]];
+const step = (prop, b, c = RAMP) => ["step", ["get", prop], c[0], b[0], c[1], b[1], c[2], b[2], c[3], b[3], c[4], b[4], c[5], b[5], c[6]];
 
 export function addBaseLayers(map) {
   map.addSource("overview", { type: "geojson", data: empty(), tolerance: 0.2 });
   map.addLayer({ id: "overview-fill", type: "fill", source: "overview", paint: {
     "fill-color": fillColour(currentColour, "overview"),
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.9, 8, 0.84, 10, 0.82],
+    "fill-opacity": FLAT_OPACITY.overview,
     "fill-opacity-transition": { duration: 300 } } }, LABELS_FROM);
   map.addLayer({ id: "overview-line", type: "line", source: "overview", paint: {
-    "line-color": "#f2f3f1", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.3, 7, 0.8, 10, 1.2],
-    "line-opacity": 0.9 } }, LABELS_FROM);
-  map.addLayer({ id: "overview-hover", type: "line", source: "overview", paint: {
-    "line-color": "#121513", "line-width": 1.6,
-    "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 1, 0] } }, LABELS_FROM);
+    "line-color": EDGE, "line-width": EDGE_WIDTH, "line-opacity": 0.7 } }, LABELS_FROM);
+  for (const [l, before] of hoverLayers("overview", "overview", LABELS_FROM)) map.addLayer(l, before);
   map.addLayer(columnLayer("overview-col", "overview", step("s", SHARE.breaks)), LABELS_FROM);
   map.addLayer({ id: HEX_TOP, type: "background", paint: { "background-opacity": 0 } }, LABELS_FROM);
 
   for (const [id, props] of [["selection", {}], ["spill", {}], ["upstream", {}], ["cellsel", {}]]) {
     map.addSource(id, { type: "geojson", data: empty(), ...props });
   }
+  // the selection: a light wash, and an ink outline on a white halo (stronger than the hover)
   map.addLayer({ id: "selection-fill", type: "fill", source: "selection", paint: {
-    "fill-color": "#121513", "fill-opacity": 0.12 } }, LABELS_FROM);
+    "fill-color": OUTLINE, "fill-opacity": 0.1 } }, LABELS_FROM);
+  map.addLayer({ id: "selection-halo", type: "line", source: "selection", paint: {
+    "line-color": HALO, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 3, 15, 6] } }, LABELS_FROM);
   map.addLayer({ id: "selection-line", type: "line", source: "selection", paint: {
-    "line-color": "#121513", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 2.2] } }, LABELS_FROM);
+    "line-color": OUTLINE, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.4, 15, 3] } }, LABELS_FROM);
   map.addLayer({ id: "upstream-line", type: "line", source: "upstream", layout: { "line-cap": "round" }, paint: {
     "line-color": "#5b635e", "line-width": 1.2, "line-dasharray": [1, 2.2] } }, LABELS_FROM);
   map.addLayer({ id: "spill-line", type: "line", source: "spill", layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": "#1d3f9e", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.6, 15, 3],
+    paint: { "line-color": PATH, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.6, 15, 3],
       "line-dasharray": [2, 1.4] } }, LABELS_FROM);
   map.addLayer({ id: "spill-arrows", type: "symbol", source: "spill", filter: ["==", ["geometry-type"], "LineString"],
     layout: { "symbol-placement": "line", "symbol-spacing": 90, "text-field": "→", "text-font": ["Noto Sans Medium"],
       "text-size": 26, "text-keep-upright": false, "text-allow-overlap": true, "text-ignore-placement": true,
       "text-rotation-alignment": "map" },
-    paint: { "text-color": "#1d3f9e", "text-halo-color": "#ffffff", "text-halo-width": 2 } });
+    paint: { "text-color": PATH, "text-halo-color": HALO, "text-halo-width": 2 } });
   map.addLayer({ id: "spill-points", type: "circle", source: "spill", filter: ["==", ["geometry-type"], "Point"], paint: {
-    "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#1d3f9e", "circle-stroke-width": 2.5 } });
+    "circle-radius": 5, "circle-color": HALO, "circle-stroke-color": PATH, "circle-stroke-width": 2.5 } });
   // wide invisible strips so the thin lines are easy to point at
   map.addLayer({ id: "spill-hit", type: "line", source: "spill", filter: ["==", ["geometry-type"], "LineString"],
     paint: { "line-color": "#000", "line-opacity": 0, "line-width": 16 } });
   map.addLayer({ id: "upstream-hit", type: "line", source: "upstream", paint: { "line-color": "#000", "line-opacity": 0, "line-width": 14 } });
-  map.addLayer({ id: "cellsel-line", type: "line", source: "cellsel", paint: {
-    "line-color": "#121513", "line-width": 2.2 } }, LABELS_FROM);
+  map.addLayer({ id: "cellsel-halo", type: "line", source: "cellsel", paint: { "line-color": HALO, "line-width": 5.5 } }, LABELS_FROM);
+  map.addLayer({ id: "cellsel-line", type: "line", source: "cellsel", paint: { "line-color": OUTLINE, "line-width": 2.6 } }, LABELS_FROM);
 }
 
 export function addPackLayers(map, region) {
@@ -66,37 +77,33 @@ export function addPackLayers(map, region) {
   map.addSource(src, { type: "geojson", data: empty(), tolerance: 0.1, buffer: 32 });
   map.addLayer({ id: `${src}-fill`, type: "fill", source: src, paint: {
     "fill-color": fillColour(currentColour, "pack"),
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.84, 15, 0.8, 18, 0.74],
+    "fill-opacity": FLAT_OPACITY.pack,
     "fill-opacity-transition": { duration: 250 } } }, HEX_TOP);
   map.addLayer({ id: `${src}-line`, type: "line", source: src, minzoom: 11.5, paint: {
-    "line-color": "#f2f3f1", "line-width": ["interpolate", ["linear"], ["zoom"], 11.5, 0.3, 14, 0.8, 17, 1.2],
-    "line-opacity": 0.85 } }, HEX_TOP);
-  map.addLayer({ id: `${src}-hover`, type: "line", source: src, paint: {
-    "line-color": "#121513", "line-width": 1.6,
-    "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 1, 0] } }, HEX_TOP);
+    "line-color": EDGE, "line-width": EDGE_WIDTH, "line-opacity": 0.7 } }, HEX_TOP);
+  for (const [l, before] of hoverLayers(src, src, HEX_TOP)) map.addLayer(l, before);
   map.addLayer(waterColumnLayer(`${src}-colw`, src), HEX_TOP);
   map.addLayer(columnLayer(`${src}-col`, src, HEX_COLOUR), HEX_TOP);
 }
 
 export function removePackLayers(map, region) {
   const src = `pk-${region}`;
-  for (const id of [`${src}-col`, `${src}-colw`, `${src}-hover`, `${src}-line`, `${src}-fill`]) if (map.getLayer(id)) map.removeLayer(id);
+  for (const id of [`${src}-col`, `${src}-colw`, `${src}-hover`, `${src}-halo`, `${src}-line`, `${src}-fill`]) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource(src)) map.removeSource(src);
 }
 
 // ------------------------------------------------------------------ 3D columns
 // Height from the worker (property hc, see heights.js); in a storm the blue water column (height in
 // feature-state "w", metres drawn) stands at the foot and the grey column starts on top of it.
-// columns: share levels in ink, depth (level 10) in the earth colours of the 3D views
-const earth = ["step", ["get", "d"], ...EARTH.flatMap((c, i) => (i < DEPTH_BREAKS.length ? [c, DEPTH_BREAKS[i]] : [c]))];
-const HEX_COLOUR = ["case", ["has", "s"], step("s", SHARE.breaks), earth];
+// columns: the same ramp as the flat map, share levels and depth (level 10)
+const HEX_COLOUR = ["case", ["has", "s"], step("s", SHARE.breaks), step("d", DEPTH_BREAKS)];
 let exaggeration = DEFAULT_EXAGGERATION;
 const height = () => ["case", ["has", "s"], ["get", "hc"], ["*", ["get", "d"], exaggeration]];
 const SELECTED = ["boolean", ["feature-state", "sel"], false];
 
 function columnLayer(id, source, colour) {
   return { id, type: "fill-extrusion", source, layout: { visibility: "none" }, paint: {
-    "fill-extrusion-color": ["case", SELECTED, "#121513", colour],
+    "fill-extrusion-color": ["case", SELECTED, OUTLINE, colour],
     "fill-extrusion-base": ["coalesce", ["feature-state", "w"], 0],
     "fill-extrusion-height": ["max", source === "overview" ? ["get", "hc"] : height(), ["coalesce", ["feature-state", "w"], 0]],
     "fill-extrusion-opacity": 0.94, "fill-extrusion-vertical-gradient": true } };
@@ -109,8 +116,9 @@ function waterColumnLayer(id, source) {
 }
 
 // Which layers show for a view: flat fills, columns, or (wells) fills kept invisible for pointing
-export const FLAT_OPACITY = { overview: ["interpolate", ["linear"], ["zoom"], 3, 0.9, 8, 0.84, 10, 0.82],
-  pack: ["interpolate", ["linear"], ["zoom"], 10, 0.84, 15, 0.8, 18, 0.74] };
+// (a little more opaque than before the 8.3 restyle, so the ramp reads on the quiet basemap)
+export const FLAT_OPACITY = { overview: ["interpolate", ["linear"], ["zoom"], 3, 0.9, 8, 0.87, 10, 0.86],
+  pack: ["interpolate", ["linear"], ["zoom"], 10, 0.87, 15, 0.84, 18, 0.78] };
 
 export function applyView(map, view, sources) {
   for (const src of sources) {
@@ -211,10 +219,10 @@ export function evidenceLegendHtml(colour, zoomedOut) {
     <li><i style="background:${NONE}" aria-hidden="true"></i>No evidence (about 1% of depressions)</li></ul></div>`;
 }
 
-export function legendHtml(kind, us, colours = INK) {
+export function legendHtml(kind, us) {
   const L = kind === "share" ? SHARE.labels : us ? DEPTH.labelsFt : DEPTH.labelsM;
   const title = kind === "share" ? "Share of each hexagon in depressions (%)" : `Water depth when full (${us ? "ft" : "m"})`;
   return `<div class="legend" aria-label="${title}"><span class="label">${title}</span>
-    <div class="ramp">${colours.map((c) => `<span style="background:${c}"></span>`).join("")}</div>
+    <div class="ramp">${RAMP.map((c) => `<span style="background:${c}"></span>`).join("")}</div>
     <div class="ramp-labels">${L.map((l) => `<span>${l}</span>`).join("")}</div></div>`;
 }

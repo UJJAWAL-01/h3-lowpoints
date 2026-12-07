@@ -135,7 +135,7 @@ try {
       const m = window.__lowpoints.map, L = window.__lowpoints.state;
       return { packLayers: [...L.regions.keys()].filter((r) => m.getLayer(`pk-${r}-fill`)).length,
         selectionCells: m.getSource("selection")?._data?.features?.length ?? m.querySourceFeatures("selection").length,
-        hasRoadsPier: !!m.getLayer("roads_pier"), quiet: localStorage.getItem("lowpoints.basemap") };
+        hasRoadsPier: !!m.getLayer("roads_pier"), basemapAfterClick: localStorage.getItem("lowpoints.basemap") };
     });
     await page.evaluate(() => localStorage.removeItem("lowpoints.basemap"));
     return { selected: sel.id, ...after };

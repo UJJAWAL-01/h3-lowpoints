@@ -19,7 +19,8 @@ of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the
   place search and three tabs:
   - **Layers**: what the map shows. Colour by (depth, seen wet, seen flooded, grade), which
     depressions to show (all, hide likely drained, grade A or B only), the level, the view (flat,
-    columns, wells), the quiet or detailed street map, and the flood reports.
+    columns, wells), the street map (quiet by default, so the depressions stand out; detailed on
+    request, with parks, road colours and places), and the flood reports.
   - **Storm**: the rain simulator's settings and its result for the view.
   - **Details**: the selected depression or hexagon. With nothing selected: the national figures
     and the links. A dot on the tab marks a selection.
@@ -47,6 +48,10 @@ choose it under Level in the Layers tab: Auto, Country (levels 4 to 6, chosen by
 | 4, 5, 6 (country to region) | The share of the hexagon's area that lies in depressions, and the number of depressions whose lowest point is in it |
 | 8, 9 (city) | The share of the hexagon in depressions; a click opens the depression with the most area in it |
 | 10 (street) | How deep water stands at the hexagon's deepest point when its depression is full |
+
+Depth and share are drawn in one ramp, light ochre to dark umber (one hue getting darker, so it reads in
+greyscale and for colour-blind visitors); blue is kept for water. The pointed-at hexagon gets an ink
+outline on a white halo; the selected depression a stronger one.
 
 Depth when full is measured **down from the depression's rim**, the level at which water spills
 out: it is never measured from sea level. Elevations come from the USGS 3DEP 30 m bare-earth
@@ -143,8 +148,8 @@ out of the map and its counts.
 | Wells | At street scale each depression sinks below the map as a hollow you look into, its hexagons stepping down to their depth when full, times the factor |
 
 The factor (×1 true scale, ×5, ×10) is stated on the map. Columns and Wells each keep their own
-factor; both start at ×10. Colour in 3D is depth, from sand (shallow) to brown (deep); blue is kept
-for water. Away from street scale, Wells takes you to the nearest depression at least 1 m deep and
+factor; both start at ×10. Colour in 3D is depth, from light ochre (shallow) to dark brown (deep), as on the flat map; blue
+is kept for water. Away from street scale, Wells takes you to the nearest depression at least 1 m deep and
 5,000 m² in area. Drag with the right mouse button or two fingers to tilt and turn; the compass
 sets north up and flat again.
 
@@ -235,7 +240,7 @@ more rain per hour; it is not shown when your device asks for reduced motion, an
 to the end.
 
 Water on the map: Flat, blue over each hexagon (street scale: water depth; city scale: share of the
-hexagon under water), grey beneath showing how deep each fills when full, hatched where not known;
+hexagon under water), ochre beneath showing how deep each fills when full, hatched where not known;
 Columns, water rising inside see-through columns; Wells, water rising inside the wells. Thin blue
 lines appear from each depression in view that overflows, at the step its overflow starts (up to
 2,000, the largest first). Hovering a street-level hexagon gives the water depth there now.

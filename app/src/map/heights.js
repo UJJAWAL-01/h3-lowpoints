@@ -14,10 +14,11 @@ export const DEFAULT_EXAGGERATION = 10;
 export const SHARE_M_PER_PCT = { 4: 1500, 5: 600, 6: 230, 8: 30, 9: 12 };
 export const SHARE_CAP = 0.25;
 
-// Depth in 3D: light sand (shallow) to deep brown (deep); one hue getting darker, so it reads in
-// greyscale and for colour-blind visitors, and blue stays reserved for water
+// Depth and share, flat and in 3D: one ochre-to-umber ramp (OKLCH, one hue getting darker, so it
+// reads in greyscale and for colour-blind visitors; checked with the dataviz validator in phase 8.0).
+// Blue stays reserved for water.
 export const DEPTH_BREAKS = [0.25, 0.5, 1, 2, 4, 8];
-export const EARTH = ["#f1e7d0", "#e3cc9c", "#d0ab6d", "#b78748", "#956533", "#6d4624", "#462c17"];
+export const RAMP = ["#f7e6c3", "#ebc07a", "#d89944", "#bd7723", "#995a22", "#6c452d", "#4b2d1f"];
 export function depthClass(d) {
   let i = 0;
   while (i < DEPTH_BREAKS.length && d >= DEPTH_BREAKS[i]) i++;

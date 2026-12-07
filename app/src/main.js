@@ -5,7 +5,8 @@ import { PMTiles, Protocol } from "pmtiles";
 import { AUTO_LEVELS, BASEMAP_URL, DETAIL_LEVELS, DETAIL_ZOOM, HOME, LOCAL, MAX_REGION_SOURCES, OVERVIEW_LEVELS, VERSION, packHosts } from "./config.js";
 import { DataClient } from "./data/client.js";
 import { RedirectSource } from "./data/redirects.js";
-import { EVIDENCE, INK, addBaseLayers, addPackLayers, empty, removePackLayers, setColour as paintColour, setVisible } from "./map/layers.js";
+import { RAMP } from "./map/heights.js";
+import { EVIDENCE, addBaseLayers, addPackLayers, empty, removePackLayers, setColour as paintColour, setVisible } from "./map/layers.js";
 import { basemapStyle, swapBasemap } from "./map/style.js";
 import { viewBox } from "./map/viewbox.js";
 import { createGuide } from "./ui/guide.js";
@@ -78,8 +79,9 @@ const client = new DataClient(new URL("worker.js", location.href).href,
 const warm = { overview4: client.call("overviewCells", 4, null), national: client.call("national") };
 warm.overview4.catch(() => {}); warm.national.catch(() => {});
 
-let basemapKind = "detailed";
-try { basemapKind = localStorage.getItem("lowpoints.basemap") === "quiet" ? "quiet" : "detailed"; } catch { /* default */ }
+// the quiet street map by default (phase 8.3), so the depressions stand out; the detailed one on request
+let basemapKind = "quiet";
+try { basemapKind = localStorage.getItem("lowpoints.basemap") === "detailed" ? "detailed" : "quiet"; } catch { /* default */ }
 
 const map = new maplibregl.Map({
   container: "map", style: basemapStyle(basemapKind), center: HOME.center, zoom: HOME.zoom,
@@ -185,7 +187,7 @@ async function refresh() {
 
 async function drawOverview(res) {
   for (const r of state.regions.keys()) setVisible(map, packLayers(r), false);
-  setVisible(map, ["overview-fill", "overview-line", "overview-hover"], true);
+  setVisible(map, ["overview-fill", "overview-line", "overview-halo", "overview-hover"], true);
   const b = box();
   const key = res === 6 ? `6:${b.map((x) => Math.round(x * 2) / 2).join(",")}` : String(res);
   if (key === state.overviewKey) return;
@@ -210,7 +212,7 @@ async function drawDetail(res) {
   let shown = 0;
   for (const [r, lvl] of state.regions) {
     const on = want.has(r);
-    setVisible(map, on ? [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-hover`] : packLayers(r), on);
+    setVisible(map, on ? [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-halo`, `pk-${r}-hover`] : packLayers(r), on);
     if (on && lvl === res) shown++;
   }
   if (shown) setVisible(map, OVERVIEW_LAYERS, false);
@@ -226,7 +228,7 @@ async function drawDetail(res) {
       addPackLayers(map, r);
       map.getSource(`pk-${r}`).setData(out.fc);
       views.drewPack(r, out.fc);
-      setVisible(map, [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-hover`], true);
+      setVisible(map, [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-halo`, `pk-${r}-hover`], true);
       state.regions.set(r, res);
       setVisible(map, OVERVIEW_LAYERS, false);
       if (!performance.getEntriesByName("lowpoints:first-pack").length) map.once("idle", () => performance.mark("lowpoints:first-pack"));
@@ -238,8 +240,8 @@ async function drawDetail(res) {
   prune(want);
 }
 
-const OVERVIEW_LAYERS = ["overview-fill", "overview-line", "overview-hover", "overview-col"];
-const packLayers = (r) => [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-hover`, `pk-${r}-col`, `pk-${r}-colw`];
+const OVERVIEW_LAYERS = ["overview-fill", "overview-line", "overview-halo", "overview-hover", "overview-col"];
+const packLayers = (r) => [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-halo`, `pk-${r}-hover`, `pk-${r}-col`, `pk-${r}-colw`];
 
 // Show all depressions or hide the likely drained: redraw every pack in the new mode
 function setShow(mode) {
@@ -494,7 +496,7 @@ function renderLayersState() {
   $("colour-note").hidden = !cn;
 }
 // swatches beside each colouring: the colours the map draws with
-const SWATCH = { depth: INK, wet: EVIDENCE.wet.classes.map((c) => c[0]), flooded: EVIDENCE.flooded.classes.map((c) => c[0]),
+const SWATCH = { depth: RAMP, wet: EVIDENCE.wet.classes.map((c) => c[0]), flooded: EVIDENCE.flooded.classes.map((c) => c[0]),
   grade: EVIDENCE.grade.classes.map((c) => c[0]) };
 document.querySelectorAll("[data-sw]").forEach((el) => { el.innerHTML = SWATCH[el.dataset.sw].map((c) => `<i style="background:${c}"></i>`).join(""); });
 
@@ -705,7 +707,7 @@ $("levels").addEventListener("click", (e) => {
 });
 
 function setBasemapButton() {
-  $("basemap").setAttribute("aria-pressed", String(basemapKind === "quiet"));
+  $("basemap").setAttribute("aria-pressed", String(basemapKind === "detailed"));
 }
 setBasemapButton();
 $("basemap").onclick = () => {

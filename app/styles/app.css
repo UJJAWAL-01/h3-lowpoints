@@ -18,7 +18,7 @@
 
 :root {
   --paper: #f2f3f1; --paper-2: #e9ebe8; --card: #ffffff; --ink: #121513; --ink-2: #1f2421;
-  --muted: #464e49; --faint: #6c746f; --line: #c9cec9; --water: #1d3f9e; --water-soft: #dfe6f7;
+  --muted: #464e49; --faint: #6c746f; --line: #c9cec9; --water: #1d4fd8; --water-soft: #dfe6f7;
   --focus: #1d3f9e; --danger: #8a2a1c;
   --serif: "Instrument Serif", "Iowan Old Style", "Times New Roman", serif;
   --sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;

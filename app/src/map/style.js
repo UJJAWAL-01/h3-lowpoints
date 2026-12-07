@@ -1,12 +1,13 @@
 // The basemap: OpenStreetMap vector tiles (Protomaps schema) from our own PMTiles file, in two
-// looks: "detailed" (Protomaps' light style: parks, water, road classes, places of interest, road
-// shields) and "quiet" (paper, no icons). Glyphs and icons ship with the app.
+// looks: "quiet" (the default: neutral paper, no icons, so the depressions stand out) and "detailed"
+// (Protomaps' light style: parks, water, road classes, places of interest, road shields). Glyphs
+// and icons ship with the app.
 
 import { layers, namedFlavor } from "@protomaps/basemaps";
 import { BASEMAP_URL, LOCAL } from "../config.js";
 
 const PAPER = {
-  background: "#e4e7e5", earth: "#f2f3f1", water: "#d5dcdf",
+  earth: "#f2f3f1", water: "#d5dcdf",
   park_a: "#e5e9e2", park_b: "#e5e9e2", wood_a: "#e2e6df", wood_b: "#e2e6df", scrub_a: "#e8ebe5",
   scrub_b: "#e8ebe5", glacier: "#f4f5f4", sand: "#efefe9", beach: "#efefe9", hospital: "#ebedea",
   industrial: "#eaecea", school: "#ebedea", pedestrian: "#eef0ed", zoo: "#e5e9e2", military: "#e8eae7",
@@ -25,7 +26,7 @@ const PAPER = {
 const DROP = new Set(["roads_oneway", "roads_shields", "pois", "address_label"]);
 export const LABELS_FROM = "water_waterway_label"; // first label layer
 
-export function basemapStyle(kind = "detailed") {
+export function basemapStyle(kind = "quiet") {
   const base = namedFlavor("light");
   if (kind === "detailed") {
     // beyond the edge of our US extract there are no tiles: paint it as sea so the edge disappears
@@ -33,7 +34,8 @@ export function basemapStyle(kind = "detailed") {
     return { version: 8, glyphs: glyphsUrl(), sprite: new URL("sprites/light", location.href).href,
       sources: source(), layers: list };
   }
-  const flavor = { ...base, ...PAPER };
+  // beyond the edge of our US extract: the water colour, so the edge reads as sea, as in "detailed"
+  const flavor = { ...base, ...PAPER, background: PAPER.water };
   for (const k of Object.keys(base)) {
     if (k.startsWith("tunnel_")) flavor[k] = k.endsWith("casing") ? "#d9ddd9" : "#eef0ed";
     if (k.startsWith("bridges_")) flavor[k] = k.endsWith("casing") ? "#c4cac5" : "#ffffff";

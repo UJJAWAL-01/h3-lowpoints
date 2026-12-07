@@ -8,7 +8,7 @@
 // seen through an opening, and are hidden by each other where they should be. The depth buffer is
 // cleared afterwards so the layers above (labels, the selection, the overflow path) draw as before.
 
-import { DEFAULT_EXAGGERATION, EARTH } from "./heights.js";
+import { DEFAULT_EXAGGERATION, RAMP as DEPTH_RAMP } from "./heights.js";
 
 const VS_PIT = `#version 300 es
 uniform mat4 u_matrix; uniform float u_exag; uniform int u_mode;
@@ -230,7 +230,7 @@ export class WellsLayer {
   }
 }
 
-const RAMP = new Float32Array(EARTH.flatMap((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)));
+const RAMP = new Float32Array(DEPTH_RAMP.flatMap((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)));
 
 // mvp x translate(origin), in double precision, handed to the GPU as float32
 function shifted(m, [ox, oy]) {

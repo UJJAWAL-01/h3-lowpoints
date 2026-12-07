@@ -48,7 +48,7 @@ export function createViews({ map, client, state, toast, reduced, param, setPara
     if (view === "wells" && v === "flat") return "Wells show at street scale (the finest level). Zoom in, or let the map take you there.";
     if (v === "columns") {
       return res === 10
-        ? `Column height = how deep water stands when full, ${scale()}. Colour: depth (sand shallow, brown deep).${storm ? " Blue inside: the water at this point in the storm." : ""}`
+        ? `Column height = how deep water stands when full, ${scale()}. Colour: depth (light ochre shallow, dark brown deep), as on the flat map.${storm ? " Blue inside: the water at this point in the storm." : ""}`
         : `Column height: 1% of the hexagon in depressions = ${SHARE_M_PER_PCT[res]} m (shares above ${SHARE_CAP * 100}% drawn at ${SHARE_CAP * 100}%). Heights are not real.`;
     }
     if (v === "wells") return `Well depth = how deep water stands when full, ${scale()}, measured down from each depression's rim (the level where water spills out). Colour: depth.${storm ? " Blue: the water at this point in the storm." : ""}`;

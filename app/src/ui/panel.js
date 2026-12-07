@@ -2,7 +2,6 @@
 // folding sections one click away (Where the water goes, What satellites saw, All attributes,
 // Method and limits).
 
-import { EARTH } from "../map/heights.js";
 import { evidenceLegendHtml, legendHtml } from "../map/layers.js";
 import * as f from "./format.js";
 import { WATER } from "../map/water.js";
@@ -232,7 +231,7 @@ export function colourNote(colour, earth) {
 export function mapLegend({ res, colour, earth, storm }) {
   if (storm) return waterLegend(res, f.units.us);
   return colour === "depth" || earth
-    ? legendHtml(res === 10 ? "depth" : "share", f.units.us, res === 10 && earth ? EARTH : undefined)
+    ? legendHtml(res === 10 ? "depth" : "share", f.units.us)
     : evidenceLegendHtml(colour, res < 8);
 }
 
@@ -329,7 +328,7 @@ function waterLegend(res, us) {
   return `<div class="legend water" aria-label="${title}"><span class="label">${title}</span>
     <div class="ramp smooth" style="background:linear-gradient(90deg, ${WATER.colours.join(", ")})"></div>
     <div class="ramp-labels">${L.map((l) => `<span>${l}</span>`).join("")}</div>
-    <p class="note">Grey beneath: how deep each fills when full. Hatched: not known.</p></div>`;
+    <p class="note">Ochre beneath: how deep each fills when full. Hatched: not known.</p></div>`;
 }
 
 // What every simulator figure assumes (spec check 9)
