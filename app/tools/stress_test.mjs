@@ -233,7 +233,8 @@ try {
     await open(page, base);
     await page.click("#tab-layers");
     for (const v of ["10", "country", "8", "auto", "country", "9", "country", "10", "auto", "8"]) {
-      await page.click(`#levels button[data-level="${v}"]`);
+      // one step: the buttons are drawn again after every press, so a found button must be pressed at once
+      await page.evaluate((v) => document.querySelector(`#levels button[data-level="${v}"]`).click(), v);
       await sleep(120);
     }
     await settle(page, 120000);

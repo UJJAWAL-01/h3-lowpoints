@@ -245,7 +245,7 @@ export function stormResult(c) {
   if (!sm) return `<div class="kicker"><span class="label">Result · this view</span></div><p class="muted">Running the storm…</p>`;
   if (!sm.depressions) {
     return `<div class="kicker"><span class="label">Result · this view</span></div>
-      <p class="say">No depressions have their lowest point in this view${c.show === "undrained" ? " (likely drained ones are hidden)" : ""}. Move the map or zoom out a little.</p>
+      <p class="say">No depressions have their lowest point in this view${c.show !== "all" ? " that your filters keep" : ""}. Move the map or zoom out a little.</p>
       ${assumptions(c)}`;
   }
   if (sm.unknown === sm.depressions) {
@@ -340,7 +340,7 @@ function assumptions(c) {
       <li>Rain reaches each depression as it falls (no travel time over the ground), so times are the earliest it can fill.</li>
       <li>Runoff by the SCS curve number method for ${g} ground before the storm (land cover Annual NLCD 2024, soils USDA gNATSGO). Water from neighbouring areas is included.</li>
       <li>No storm drains, sewers or pumps, and no water soaking away once it is in a depression.</li>
-      <li>Likely drained depressions fill like the rest${c.show === "undrained" ? "; hiding them takes them off the map and out of these counts, not out of the flow" : ""}.</li>
+      <li>Likely drained depressions fill like the rest${c.show !== "all" ? "; so do those your filters hide: filters take them off the map and out of these counts, not out of the flow" : ""}.</li>
       <li>Ground from the USGS 3DEP 30 m elevation model (vertical error about 0.5 to 1 m). While the storm plays, the map blends between its 16 exact steps; every number shown is an exact step.</li>
     </ul></details>`;
 }

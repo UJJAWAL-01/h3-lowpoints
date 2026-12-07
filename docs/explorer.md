@@ -16,14 +16,15 @@ of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the
   a tour opens the map directly. "Don't show this cover again on this device" keeps it away on
   that browser (stored in the browser only).
 - **The sidebar** (on the left; on a phone, a sheet that slides up from the bottom) has the name, the
-  place search and three tabs:
+  place search and four tabs:
   - **Layers**: what the map shows. Colour by (depth, seen wet, seen flooded, grade), which
-    depressions to show (all, hide likely drained, grade A or B only), the level, the view (flat,
+    depressions to show (all, hide likely drained, grade A or B only, or More filters), the level, the view (flat,
     columns, wells), the street map (quiet by default, so the depressions stand out; detailed on
     request, with parks, road colours and places), and the flood reports.
   - **Storm**: the rain simulator's settings and its result for the view.
   - **Details**: the selected depression or hexagon. With nothing selected: the national figures
     and the links. A dot on the tab marks a selection.
+  - **Table**: the depressions in view, to sort, open and download (see below).
 
   The line "For exploration only. Not a flood map, forecast or advice." stays at the foot of the
   sidebar (on a phone, just under the tabs, so it shows with the sheet lowered or raised), with
@@ -135,9 +136,44 @@ Badges:
 
 **Show: All depressions / Hide likely drained / Grade A or B only.** The second hides the likely
 drained and the road features; the third shows only depressions graded A or B (those without
-evidence are hidden). Both apply at city and street scale (the country summaries count every
-depression). Hidden depressions still take part in the rain simulator's flow; they are only left
-out of the map and its counts.
+evidence are hidden).
+
+**More filters** (under Show) keep only the depressions that meet every filter set:
+
+| Filter | Keeps |
+|---|---|
+| Depth when full, from and to | `max_depth_m` within the bounds (either end may be left open), in m or ft |
+| Volume when full, from and to | `volume_m3` within the bounds, in m³ or gallons |
+| Fills in, from and to | `fills_in_years` within the bounds (the 24-hour storm, 1 to 1,000 years; "none": not even the 1,000-year storm fills it). Depressions where it is not known are left out |
+| Drainage | Landlocked, or likely drained (the dataset's `drained` flag; the two are exact opposites) |
+| Road features | None, or only those on a major road or in a road cut or underpass (`road_class` 1 or 2) |
+| Grade | The grades pressed: A, B, C, D, or None (no evidence); none pressed keeps every grade |
+
+The Show buttons are the same filters, ready made: Hide likely drained = landlocked and no road
+features; Grade A or B only = grades A and B. Filters apply at city and street scale, to the map,
+the storm's counts and the Table tab (the country summaries count every depression). Hidden
+depressions still take part in the rain simulator's flow; they are only left out of the map and its
+counts. Without the extras file no road feature is left out, and without the evidence file no grade.
+
+## The Table tab
+
+The **Table** tab lists the depressions whose lowest point (the centre of its H3 level-10 cell) is
+inside the map, at city and street scale, that the filters keep: their volume, depth and area when
+full, the storm that fills them and their grade. Click a heading to sort; click an id to open that
+depression (the table stays open, the row marked). It shows the first 500 rows by the sort, and
+says how many there are in all.
+
+**Download CSV** and **Download GeoJSON** write every depression in view (not only the first 500),
+in the table's order, with the same raw values and field names as All attributes (above) and the
+dataset's credit: a `source` column in the CSV, an `attribution` in the GeoJSON. Each row has `id`,
+`h3_lowpoint`, `cell_lat`, `cell_lon`, the measures (`max_depth_m`, `area_m2`, `volume_m3`,
+`catchment_area_m2`, `curve_number`, `fills_in_years`, `rain_to_fill_mm`, `spill_to`), the flags
+(`drained`, `landlocked`), the elevations and roads (`water_level_m`, `ground_m`, `road_m`,
+`road_class`) and the evidence (`water_class`, `wet_years`, `clear_years`, `first_wet_year`,
+`last_wet_year`, `wettest_month`, `scenes_observed`, `scenes_flooded`, `grade`, `base_grade`,
+`road_dam`, `breached_depth_m`, `bridge_crossing`); fields a depression does not have are empty. In
+the GeoJSON each depression is a point at the centre of its lowest point's H3 cell. The files are
+made in your browser; nothing is sent anywhere.
 
 ## 3D views
 
@@ -331,6 +367,7 @@ Everything you see is in the link (after `#`), so Copy link shares it exactly:
 | `d=region.id` | The selected depression (H3 resolution-4 region and dataset id) |
 | `v=columns` or `v=wells`, `x=1` or `x=5` | The 3D view and its factor (×10 when absent) |
 | `show=undrained` or `show=ab` | Hide likely drained; grade A or B only |
+| `show=d1-_v100-_y2-100_land_noroad_gAB` | Filters, parts joined by `_`: depth from-to in m (`d1-`: at least 1 m), volume in m³ (`v`), fills in years (`y`, `inf` for none), `land` or `drain`, `noroad` or `road`, grades (`g` and the letters, `N` for none) |
 | `colour=wet`, `colour=flooded` or `colour=grade` | What the hexagons are shaded by (depth when absent) |
 | `s=r.10.24` or `s=a.130.6` | A storm: by rarity (years, hours) or by amount (mm, hours) |
 | `g=dry` or `g=wet`, `t=0` to `t=16` | Ground before the storm (average when absent); the step (the end when absent) |
@@ -379,6 +416,7 @@ Every check below runs in a real browser (headless Chrome) against the same data
 | The app in general: errors, links, keyboard, accessibility (axe), the cover | `app/tools/ui_test.mjs`, `stress_test.mjs` |
 | Nothing in the sidebar is wider than its box or cut, at four window widths | `app/tools/panel_fit.mjs` |
 | The shorter text hides nothing: every caveat of the earlier panels can still be read (a fixed list); a place card has at most 40 words above its folding sections; the "not a flood map" line is on screen in every tab, computer and phone | `app/tools/caveat_audit.mjs` |
+| Filters keep exactly the depressions an independent Python reference keeps (3 cities, 18 filters); filter keys read back to themselves; the downloads have one row per depression in view (= the storm's count) and every value equals the place card's; the table is built in under 200 ms; the Table tab and filters pass axe | `app/tools/gis_test.mjs` with `filter_ref.py` |
 | The map still starts when the data host fails late, under a busy CPU (36 loads) | `app/tools/basemap_race.mjs` |
 | A storm played in Flat, Columns and Wells: errors, frame times, screenshots | `app/tools/storm_smoke.mjs` |
 | The public site as a visitor gets it, desktop and phone (release check) | `app/tools/live_check.mjs` |

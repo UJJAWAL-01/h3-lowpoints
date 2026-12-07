@@ -13,6 +13,8 @@ import { createGuide } from "./ui/guide.js";
 import * as f from "./ui/format.js";
 import * as panelView from "./ui/panel.js";
 import * as attrs from "./ui/attributes.js";
+import * as filters from "./filters.js";
+import * as tableView from "./ui/table.js";
 import { setupSearch } from "./ui/search.js";
 import { setupSheet } from "./ui/sheet.js";
 import { createStormBar } from "./ui/storm-bar.js";
@@ -37,7 +39,7 @@ const state = {
   view: "intro",           // what the panel shows: intro | cell | depression
   selected: null,          // {region, index, data}
   cell: null,              // {props, res}
-  show: "all",             // all | undrained (hide likely drained) | ab (grade A or B only)
+  show: "all",             // the filters: "all", "undrained", "ab" or a key of filters.js
   colour: "depth",         // depth | wet | flooded | grade: what the hexagons are shaded by
   gauge: null,             // {key, data}: the selected depression in the storm
 };
@@ -65,7 +67,8 @@ const START_VIEW = param("map");
 // The cover greets a plain landing; a link to a place, a depression, a storm or a tour goes straight to the map.
 const COVER_KEY = "lowpoints.cover";
 const COVER = !location.hash.slice(1) && (() => { try { return localStorage.getItem(COVER_KEY) !== "off"; } catch { return true; } })();
-if (["undrained", "ab"].includes(param("show"))) state.show = param("show");   // read before the map writes its own position
+// the filters from the link (any key filters.js reads), before the map writes its own position
+{ const k = param("show"), F = k && filters.parse(k); if (F) state.show = filters.keyOf(F); }
 if (["wet", "flooded", "grade"].includes(param("colour"))) state.colour = param("colour");
 paintColour(null, state.colour, []);                                  // layers made later take it
 maplibregl.setWorkerUrl(new URL("maplibre-gl-worker.js", location.href).href);
@@ -136,7 +139,7 @@ let mapReady = () => {};
 const whenReady = new Promise((r) => { mapReady = r; });
 
 let moveTimer = 0;
-map.on("moveend", () => { clearTimeout(moveTimer); moveTimer = setTimeout(refresh, 120); });
+map.on("moveend", () => { clearTimeout(moveTimer); moveTimer = setTimeout(() => { refresh(); renderTable(); }, 120); });
 map.on("zoom", () => {
   if (state.pinned != null && isDetail(state.pinned) !== isDetail(autoRes(map.getZoom()))) state.pinned = null;
   const want = targetRes();
@@ -243,7 +246,7 @@ async function drawDetail(res) {
 const OVERVIEW_LAYERS = ["overview-fill", "overview-line", "overview-halo", "overview-hover", "overview-col"];
 const packLayers = (r) => [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-halo`, `pk-${r}-hover`, `pk-${r}-col`, `pk-${r}-colw`];
 
-// Show all depressions or hide the likely drained: redraw every pack in the new mode
+// Filters (Show buttons and More filters): redraw every pack in the new mode
 function setShow(mode) {
   if (mode === state.show) return;
   state.show = mode;
@@ -253,8 +256,66 @@ function setShow(mode) {
   views.resetData();
   renderPanel();
   renderLayersState();
+  renderFilters();
   refresh();
-  toast(mode === "all" ? "Showing all depressions" : mode === "ab" ? "Showing depressions graded A or B only" : "Hiding likely drained depressions");
+  renderTable();
+  toast(mode === "all" ? "Showing all depressions" : mode === "ab" ? "Showing depressions graded A or B only"
+    : mode === "undrained" ? "Hiding likely drained depressions" : `Filters: ${filters.describe(currentFilters(), tableView.fmt)}`);
+}
+const currentFilters = () => filters.parse(state.show) || filters.empty();
+
+// More filters (Layers tab): the form follows the filters in force and the units
+function renderFilters() {
+  const F = currentFilters(), n = filters.count(F);
+  $("filter-form").innerHTML = tableView.formHtml(F);
+  $("filters-count").textContent = n ? `${n} on` : "";
+}
+$("filter-form").addEventListener("change", (e) => { if (e.target.matches("input, select")) filterChange(e.target); });
+$("filter-form").addEventListener("click", (e) => { const b = e.target.closest("button[data-ff]"); if (b) filterChange(b); });
+$("filter-form").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
+function filterChange(el) {
+  const out = tableView.change(currentFilters(), el);
+  if (out.why) { toast(out.why); renderFilters(); return; }
+  const key = out.reset ? "all" : filters.keyOf(out.filters);
+  if (key === state.show) { renderFilters(); return; }
+  const focus = el.dataset.ff + (el.dataset.v || "");
+  setShow(key);
+  const again = [...$("filter-form").querySelectorAll("[data-ff]")].find((x) => x.dataset.ff + (x.dataset.v || "") === focus);
+  if (again && el === document.activeElement) again.focus();
+}
+
+// ------------------------------------------------------------------ the Table tab: depressions in view
+let tableToken = 0;
+const tableSort = { key: "volume", asc: false };
+async function renderTable() {
+  if (tab !== "table") return;
+  const res = state.res ?? autoRes(map.getZoom()), body = $("table-body");
+  if (!isDetail(res)) { state.table = null; body.innerHTML = tableView.zoomIn(); return; }
+  const token = ++tableToken, b = box();
+  try {
+    const regions = await client.call("regionsIn", b, 0);
+    const out = await client.call("inView", regions, b, state.show, tableSort.key, tableSort.asc, 500);
+    if (token !== tableToken) return;
+    state.table = { box: b, regions, total: out.total, ms: out.ms };
+    const keep = $("panes").scrollTop;
+    body.innerHTML = tableView.tableHtml(out, tableSort, currentFilters(), state.selected);
+    $("panes").scrollTop = keep;
+  } catch { if (token === tableToken) body.innerHTML = panelView.failed("The table could not be made. Check your connection and try again."); }
+}
+async function download(format) {
+  const t = state.table;
+  if (!t || !t.total) return;
+  toast(`Writing ${f.int(t.total)} depressions…`);
+  try {
+    const out = await client.call("exportView", t.regions, t.box, state.show, format, tableSort.key, tableSort.asc);
+    const blob = new Blob([out.text], { type: format === "csv" ? "text/csv" : "application/geo+json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `lowpoints-in-view.${format === "csv" ? "csv" : "geojson"}`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast(`${f.int(out.count)} depressions written to ${a.download}.`);
+  } catch { toast("The file could not be written."); }
 }
 
 // Shade the hexagons by depth (default) or by the evidence: seen wet, seen flooded, grade
@@ -387,16 +448,17 @@ function selectCell(feat) {
 }
 
 let selectToken = 0;
-async function selectDepression(region, index, { fly = false } = {}) {
+async function selectDepression(region, index, { fly = false, stay = false } = {}) {
   const token = ++selectToken;
   map.getSource("cellsel").setData(empty());
   state.view = "depression";
   state.selected = { region, index, data: null };
   views.select(region, index);
   $("panel-body").innerHTML = panelView.loading("Depression");
-  showTab("details");
+  if (!stay) { showTab("details"); sheet.set("half"); }
   markDetails();
-  sheet.set("half");
+  document.querySelectorAll("#table-body tr.on").forEach((tr) => tr.classList.remove("on"));
+  document.querySelector(`#table-body tr[data-r="${region}"][data-i="${index}"]`)?.classList.add("on");
   try {
     const d = await client.call("depression", region, index);
     if (token !== selectToken) return;
@@ -454,7 +516,7 @@ async function openFromLink(value) {
 
 // ------------------------------------------------------------------ the sidebar: Layers, Storm, Details
 const sheet = setupSheet($("panel"), $("handle"));
-const TABS = ["layers", "storm", "details"];
+const TABS = ["layers", "storm", "details", "table"];
 let tab = "layers";
 function showTab(t) {
   if (!TABS.includes(t)) return;
@@ -467,6 +529,7 @@ function showTab(t) {
     $(`pane-${k}`).hidden = k !== t;
   }
   measure();
+  if (t === "table") renderTable();
 }
 // the Details tab carries a dot while something is selected
 function markDetails() { $("tab-details").classList.toggle("has", !!(state.selected || state.cell)); }
@@ -637,6 +700,15 @@ $("panel").addEventListener("click", async (e) => {
   else if (act === "retry" && state.selected) selectDepression(state.selected.region, state.selected.index);
   else if (act === "python-dep" && d) openPython("depression", d);
   else if (act === "python-storm" && stormBar.summary?.box) openPython("storm", stormBar.summary.box);
+  else if (act === "sort") {
+    const k = el.dataset.sort;
+    if (tableSort.key === k) tableSort.asc = !tableSort.asc; else { tableSort.key = k; tableSort.asc = k === "grade" || k === "fills"; }
+    await renderTable();
+    document.querySelector(`#table-body [data-sort="${k}"]`)?.focus();
+  } else if (act === "pick-row") {
+    const tr = el.closest("tr");
+    selectDepression(tr.dataset.r, Number(tr.dataset.i), { fly: true, stay: true });
+  } else if (act === "export-csv" || act === "export-geojson") download(act.slice(7));
 });
 
 // "Do this in Python": the library code that recomputes what the panel shows
@@ -731,6 +803,8 @@ $("units").onclick = () => {
   renderPanel();
   statusSoon();
   stormBar.renderBar();
+  renderFilters();
+  renderTable();
 };
 
 let you = null;
@@ -806,6 +880,7 @@ function measure() {
 }
 window.addEventListener("resize", measure);
 showTab("layers");
+renderFilters();
 renderLevels();
 renderLayersState();
 renderLegend();
@@ -848,7 +923,7 @@ const guide = createGuide([
     text: "Type a city or town and pick it. The search runs on your device: nothing you type is sent anywhere." },
   { title: "Layers: what the map shows", target: () => $("panel"),
     before: async () => { if (state.view !== "intro") clearSelection(); showTab("layers"); if (sheet.phone) sheet.set("half"); },
-    text: "Colour the hexagons by depth, by what satellites saw, or by the grade. Hide likely drained depressions, choose the level and the view. The legend on the map explains the colours." },
+    text: "Colour the hexagons by depth, by what satellites saw, or by the grade. Filter the depressions, choose the level and the view. The legend on the map explains the colours." },
   { title: "Choose the hexagon size", target: () => $("levels"), skip: () => sheet.phone,
     before: async () => showTab("layers"),
     text: "Auto follows your zoom. Country sums up large areas (H3 levels 4 to 6); Region, City and Street show single depressions (levels 8, 9, 10)." },
@@ -866,6 +941,8 @@ const guide = createGuide([
     text: "Press Play: the depressions fill as the rain falls, deeper blue for deeper water, in the pattern of this region's storms. Thin blue lines show overflow." },
   { title: "What the storm did", target: () => $("panel"), before: async () => { showTab("storm"); if (sheet.phone) sheet.set("half"); },
     text: "The Storm tab counts what is full and what overflows in this view. What the model leaves out (drains, pumps, soaking in) is listed under the figures." },
+  { title: "The Table tab", target: () => $("tab-table"),
+    text: "The depressions in view as a table: sort it, open a row, or download them all as CSV or GeoJSON, with the dataset's credit." },
   { title: "Map tools", target: () => document.querySelector(".tools"),
     text: "Zoom, find your location, see the whole country, set north up. The bar along the bottom gives the position and H3 cell under the pointer." },
   { title: "Come back any time", target: () => $("guide-open"),
@@ -902,4 +979,5 @@ $("cover-skip").addEventListener("change", (e) => {
 });
 if (COVER) cover.showModal();
 
-if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__lowpoints = { map, state, client, refresh, selectDepression, guide, views, stormBar, tour };
+if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__lowpoints = { map, state, client, refresh, selectDepression, guide, views, stormBar, tour,
+  attrs, filters, setShow, renderTable };

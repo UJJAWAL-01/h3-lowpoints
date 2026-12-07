@@ -1,32 +1,18 @@
 // Every attribute of one depression, once: the place card's "All attributes" table and the copies
-// (one value, CSV, JSON, GeoJSON) are all built from this list. Field names are the dataset's columns
-// (docs/outputs.md) where the value is one; the rest are named in docs/explorer.md ("All attributes").
-// Exported values are raw, in SI units (m, m², m³, mm), as the files hold them; the table shows them
-// formatted, in the chosen units, exactly as the panel always has.
+// (one value, CSV, JSON, GeoJSON) are all built from this list. Field names, raw values and the credit
+// come from records.js, which the table's downloads use too; the table shows the values formatted,
+// in the chosen units, exactly as the panel always has.
 
-import { DATASET } from "../config.js";
+import { CREDIT, GRADE, WATER_CLASS, csvCell, num, spillTo } from "../records.js";
 import * as f from "./format.js";
 
 const both = (x) => `${f.esc(x.main)}${x.alt ? ` <small>${f.esc(x.alt)}</small>` : ""}`;
-// float32 values from the packs, without the float noise (0.9399999976 -> 0.94)
-const num = (x) => (Number.isFinite(x) ? Number(x.toPrecision(7)) : null);
 const yes = (b) => (b ? "yes" : "no");
 
-const WATER_CLASS = ["", "too_small", "too_few_views", "never_seen_wet", "some_years", "seasonal", "permanent"];
 export const WATER_WORDS = ["", "too small for the satellite record to tell (under 3 Landsat pixels)", "seen too seldom to tell (fewer than 20 clear years)",
   "never seen wet", "seen wet in some years", "seen wet in at least half the years", "permanent water"];
 const ROAD = ["no major road within 30 m", "on a major road", "road cut or underpass"];
 export const MONTHS = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const GRADE = (g) => (g ? "ABCD"[g - 1] : null);
-
-export const CREDIT = `h3-lowpoints dataset ${DATASET.version}, doi:${DATASET.doi}, CC BY 4.0`;
-
-// The next depression its overflow reaches (the dataset's spill_to): 0 when it leaves the mapped
-// land, null when the path is not drawn that far
-function spillTo(d) {
-  if (d.chainSteps >= 1) return d.chainIds[1];
-  return d.chainLeaves ? "0" : null;
-}
 
 // One row: label, field names with their raw values, the value as shown, and a note
 export function rows(d) {
@@ -92,13 +78,9 @@ export function record(d) {
   return { id, ...rest };
 }
 
-const cell = (v) => {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 export function csv(d) {
   const o = { ...record(d), source: CREDIT };
-  return `${Object.keys(o).join(",")}\n${Object.values(o).map(cell).join(",")}\n`;
+  return `${Object.keys(o).join(",")}\n${Object.values(o).map(csvCell).join(",")}\n`;
 }
 export function json(d) {
   return JSON.stringify({ ...record(d), source: CREDIT }, null, 2);

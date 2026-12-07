@@ -21,7 +21,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23f2f3f1' stroke='%23121513' stroke-width='2'/%3E%3Cpath d='M9 18c3 4 11 4 14 0' fill='none' stroke='%231d3f9e' stroke-width='2.5'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/instrument-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=640723f949">
+<link rel="stylesheet" href="app.css?v=0a9b9ae09c">
 </head>
 <body>
 <a class="skip" href="#search">Skip to place search</a>
@@ -59,6 +59,7 @@
     <button role="tab" id="tab-layers" data-tab="layers" aria-controls="pane-layers" aria-selected="true">Layers</button>
     <button role="tab" id="rain" data-tab="storm" aria-controls="pane-storm" aria-selected="false" title="Rain simulator: run a storm">Storm</button>
     <button role="tab" id="tab-details" data-tab="details" aria-controls="pane-details" aria-selected="false">Details<i class="dot" aria-hidden="true"></i></button>
+    <button role="tab" id="tab-table" data-tab="table" aria-controls="pane-table" aria-selected="false" title="The depressions in view, as a table to sort and download">Table</button>
   </div>
   <div class="panes" id="panes">
     <section class="pane" id="pane-layers" role="tabpanel" aria-labelledby="tab-layers" tabindex="-1">
@@ -88,6 +89,8 @@
             where it overflows, or a road cut or underpass (lowest point on a major road). Grade A or B: deeper than the terrain's
             error, or seen wet, with no road-dam or bridge flag (depressions without evidence are hidden). Applies at city and
             street scale; the country summaries count every depression.</p></details>
+        <details class="fold filters" id="filters"><summary><span>More filters</span><small id="filters-count"></small></summary>
+          <div class="fold-body filter-form" id="filter-form"></div></details>
       </div>
       <div class="group">
         <h2 class="label" id="levels-label">Level</h2>
@@ -115,6 +118,9 @@
     </section>
     <section class="pane" id="pane-details" role="tabpanel" aria-labelledby="tab-details" tabindex="-1" hidden>
       <div class="panel-body" id="panel-body" aria-live="polite"></div>
+    </section>
+    <section class="pane" id="pane-table" role="tabpanel" aria-labelledby="tab-table" tabindex="-1" hidden>
+      <div class="panel-body table-body" id="table-body"></div>
     </section>
   </div>
   <p class="side-notice">For exploration only. Not a flood map, forecast or advice. <button class="btn link" id="disclaimer-open">Disclaimer</button></p>
@@ -227,6 +233,9 @@
         that rain has fallen (rain reaches each depression as it falls, so times are the earliest possible; where
         NOAA has no pattern, the timeline is rain fallen). It is computed in 16 exact steps with the same equations as the
         library; while it plays the map blends smoothly between them, and every number shown is an exact step.</li>
+      <li><strong>Filters</strong> (Layers tab, under Show) keep only the depressions of a depth, volume, storm, drainage,
+        road feature or grade you choose; the <strong>Table</strong> tab lists those in view, to sort and download as CSV or
+        GeoJSON (made in your browser, with the dataset's credit).</li>
       <li><strong>Flood reports</strong> (Layers tab, under Map) show people's 311 reports in New York City and Austin on one storm day each. They show where people reported flooding, not where water stood.</li>
       <li><strong>Take a tour</strong> with the Tour button at the top to watch the app run itself through every feature in New York City or Austin.</li>
     </ul>
@@ -312,6 +321,6 @@
 </dialog>
 
 <noscript><p style="position:fixed;inset:auto 16px 16px;background:#fff;border:1px solid #121513;padding:12px">This map needs JavaScript.</p></noscript>
-<script type="module" src="app.js?v=640723f949"></script>
+<script type="module" src="app.js?v=0a9b9ae09c"></script>
 </body>
 </html>

@@ -12,6 +12,8 @@ import { nearestHours, regionAt } from "./temporal.js";
 import { YEARS, depthsAt, parseRarity, returnPeriod, stormDepths } from "./rarity.js";
 import { STEPS, depressionSteps, levelWater, normaliseStorm, rangeCounts, runStorm, stormKey, stormRain,
   summarise } from "./storm.js";
+import { mask as filterMask, parse as parseFilter } from "./filters.js";
+import { COLUMNS, exportRecord, toCsv, toGeojson } from "./records.js";
 
 const MAX_PACKS = 48;                    // decoded packs kept in memory (about 2-5 MB each)
 const MAX_RUNS = 2;                      // storms kept per pack (the current one and the last)
@@ -22,7 +24,8 @@ const packs = new Map();                 // region -> {pack, derived}, in least-
 const pending = new Map();               // region -> promise (one request per pack at a time)
 
 const handlers = { init, national, overviewCells, regionsIn, pack, depression, findDepression, regionOf, example,
-  rarityAt, temporalAt, stormLevel, stormSummary, stormDepression, stormLines, waterMesh, wellMesh, nearestDepression, cellAt };
+  rarityAt, temporalAt, stormLevel, stormSummary, stormDepression, stormLines, waterMesh, wellMesh, nearestDepression, cellAt,
+  inView, exportView, filterIds };
 
 self.onmessage = async (e) => {
   const { id, type, args } = e.data;
@@ -187,7 +190,7 @@ async function getPack(region) {
 }
 
 // Cells to draw at one level: deepest point, depressed area, the depression with most area there
-// mode "all", or "undrained": without the likely drained (see hidden())
+// mode: "all", or a filter key (filters.js): the depressions it leaves out are left out here
 function levelCells(v, level, mode = "all") {
   const key = `${level}:${mode}`;
   return v.levels[key] || (v.levels[key] = groupCells(v.pack, level, skipMask(v, mode)));
@@ -468,7 +471,7 @@ async function stormSummary(regions, box, stormIn, mode = "all") {
     if (!run) continue;
     const v = await getPack(region), ll = lowLatLng(v);
     await prepare(v, mode);
-    const likely = hidden(v);                       // drained flag or a road feature
+    const likely = skipMask(v, "undrained");        // drained flag or a road feature
     const hide = skipMask(v, mode);
     const pick = (i) => (!hide || !hide[i]) && ll[2 * i] >= s && ll[2 * i] <= n && ll[2 * i + 1] >= w && ll[2 * i + 1] <= e;
     const sm = summarise(v.pack, run, pick, (i) => likely[i] === 1, run.rain);
@@ -739,15 +742,6 @@ async function extrasOf(v) {
   return v.extrasPromise;
 }
 
-// likely drained: the dataset's drained flag, or a road feature (road class 1 or 2)
-function hidden(v) {
-  if (v.hide) return v.hide;
-  const pk = v.pack, ex = v.extras, h = new Uint8Array(pk.n);
-  for (let i = 0; i < pk.n; i++) h[i] = (pk.flags[i] & 1) || (ex && ex.road[i] > 0) ? 1 : 0;
-  if (ex !== undefined) v.hide = h;               // final once the extras are known
-  return h;
-}
-
 async function extrasFields(v, i) {
   const ex = await extrasOf(v);
   if (!ex) return { extras: false };
@@ -791,21 +785,103 @@ async function evidenceOf(v) {
   return v.evidencePromise;
 }
 
-// everything a mode needs before cells are grouped: extras for "undrained", evidence for "ab"
+// everything a filter needs before cells are grouped: the extras (road features) always, the
+// evidence for a grade filter
 async function prepare(v, mode) {
   await extrasOf(v);
-  if (mode === "ab") await evidenceOf(v);
+  if (mode !== "all" && parseFilter(mode)?.grades) await evidenceOf(v);
 }
 
-// depressions left out in a mode: likely drained ("undrained"), or not graded A or B ("ab");
-// without the evidence file the "ab" mode leaves none out (the panel says so)
+// depressions a filter leaves out (Uint8Array, 1 = out), or null for none; kept per pack and key
+// once the files it reads are known. Without the extras file no road feature is left out, and
+// without the evidence file no grade (the panel says so)
 function skipMask(v, mode) {
-  if (mode === "undrained") return hidden(v);
-  if (mode !== "ab" || !v.evidence) return null;
-  if (v.notAB) return v.notAB;
-  const g = v.evidence.grade, h = new Uint8Array(v.pack.n);
-  for (let i = 0; i < h.length; i++) h[i] = g[i] === 1 || g[i] === 2 ? 0 : 1;
-  return (v.notAB = h);
+  if (mode === "all") return null;
+  v.masks = v.masks || new Map();
+  if (v.masks.has(mode)) return v.masks.get(mode);
+  const f = parseFilter(mode);
+  const m = filterMask(f, v.pack, v.extras || null, v.evidence || null);
+  if (v.extras !== undefined && (!f?.grades || v.evidence !== undefined)) v.masks.set(mode, m);
+  return m;
+}
+
+// ------------------------------------------------------------------ the table: depressions in view
+// Depressions whose lowest point (the centre of its H3 level-10 cell) is inside box [w, s, e, n], in
+// these regions, that the filter keeps: the count, and the first `limit` by a sort. Sorts: volume,
+// depth, area, catchment (largest first unless asc), fills (the rarest storm first unless asc),
+// grade (A first unless desc); depressions without a value go last.
+const SORTS = {
+  volume: (v, i) => full(v.pack, i, v.pack.vols), depth: (v, i) => full(v.pack, i, v.pack.depths),
+  area: (v, i) => full(v.pack, i, v.pack.areas), catchment: (v, i) => v.pack.catch[i],
+  fills: (v, i) => v.pack.fills_in_years[i], grade: (v, i) => (v.evidence && v.evidence.grade[i] ? v.evidence.grade[i] : NaN),
+};
+async function inViewRows(regions, box, mode) {
+  const [w, s, e, n] = box, rows = [];
+  for (const region of regions) {
+    const v = await getPack(region);
+    if (!v) continue;
+    await prepare(v, mode); await evidenceOf(v);
+    const hide = skipMask(v, mode), ll = lowLatLng(v);
+    for (let i = 0; i < v.pack.n; i++) {
+      if (hide && hide[i]) continue;
+      const la = ll[2 * i], lo = ll[2 * i + 1];
+      if (la >= s && la <= n && lo >= w && lo <= e) rows.push([v, i]);
+    }
+  }
+  return rows;
+}
+function sortRows(rows, sort, asc) {
+  const get = SORTS[sort] || SORTS.volume, key = rows.map(([v, i]) => get(v, i)), sign = asc ? 1 : -1;
+  const order = rows.map((_, k) => k).sort((a, b) => {
+    const x = key[a], y = key[b], nx = Number.isNaN(x), ny = Number.isNaN(y);
+    if (nx || ny) return nx === ny ? 0 : nx ? 1 : -1;
+    return x === y ? 0 : x < y ? -sign : sign;
+  });
+  return order.map((k) => rows[k]);
+}
+async function inView(regions, box, mode = "all", sort = "volume", asc = false, limit = 500) {
+  const t0 = performance.now();
+  const rows = sortRows(await inViewRows(regions, box, mode), sort, asc);
+  const shown = rows.slice(0, limit).map(([v, i]) => {
+    const pk = v.pack, ev = v.evidence;
+    return { region: v.region, index: i, id: pk.id[i].toString(), volume: full(pk, i, pk.vols), depth: full(pk, i, pk.depths),
+      area: full(pk, i, pk.areas), catchment: pk.catch[i], fillsInYears: pk.fills_in_years[i], grade: ev ? ev.grade[i] : null };
+  });
+  return { total: rows.length, shown, ms: performance.now() - t0 };
+}
+
+// one depression as depression() describes it, without the cells and the overflow path: what a
+// download row needs (spill_to from the pack's own link)
+async function rowOf(v, i) {
+  const pk = v.pack, [lat, lon] = cellToLatLng(hex(pk.low[i]));
+  const t = pk.target[i];
+  const spill = t >= 0 ? pk.id[t].toString() : pk.target_region && pk.target_region[i] ? pk.target_id[i].toString() : "0";
+  return {
+    id: pk.id[i].toString(), low: hex(pk.low[i]), lat, lon,
+    depth: full(pk, i, pk.depths), area: full(pk, i, pk.areas), volume: full(pk, i, pk.vols),
+    catchment: pk.catch[i], curveNumber: pk.cn[i], rainToFill: pk.rain_to_fill[i], fillsInYears: pk.fills_in_years[i],
+    drained: (pk.flags[i] & 1) === 1, landlocked: (pk.flags[i] & 2) === 2, spillTo: spill,
+    ...(await extrasFields(v, i)), ...(await evidenceFields(v, i)),
+  };
+}
+
+// every depression in view that the filter keeps, in the table's order, as CSV or GeoJSON
+async function exportView(regions, box, mode = "all", format = "csv", sort = "volume", asc = false) {
+  const t0 = performance.now();
+  const rows = sortRows(await inViewRows(regions, box, mode), sort, asc);
+  const recs = [];
+  for (const [v, i] of rows) recs.push(exportRecord(await rowOf(v, i)));
+  return { count: recs.length, text: format === "geojson" ? toGeojson(recs) : toCsv(recs, COLUMNS), ms: performance.now() - t0 };
+}
+
+// the ids a filter keeps in one pack (for app/tools/filter_test.mjs)
+async function filterIds(region, mode) {
+  const v = await getPack(region);
+  if (!v) return null;
+  await prepare(v, mode);
+  const hide = skipMask(v, mode), ids = [];
+  for (let i = 0; i < v.pack.n; i++) if (!hide || !hide[i]) ids.push(v.pack.id[i].toString());
+  return { n: v.pack.n, ids, extras: !!v.extras, evidence: !!v.evidence };
 }
 
 const DAY0 = Date.UTC(2015, 0, 1);

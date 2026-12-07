@@ -540,6 +540,34 @@ dialog.cover::backdrop { background: rgba(18, 21, 19, .45); }
 .storm-settings .field .unit { padding: 0 6px; color: var(--muted); font-size: 13.5px; }
 .storm-settings .field:focus-within { box-shadow: 0 0 0 2px var(--focus); }
 .storm-picks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* ---------------------------------------------------------------- More filters (Layers tab) */
+.filters { margin-top: 6px; }
+.filter-form { gap: 12px; }
+.ff { display: grid; gap: 5px; min-width: 0; }
+.ff .fl small { color: var(--faint); }
+.ff .pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.ff .pair > span { color: var(--muted); font-size: 13px; }
+.ff input[type="number"], .ff select { width: 100%; min-width: 0; height: 36px; border: var(--rule-soft); border-radius: var(--radius);
+  background: var(--card); padding: 0 8px; font: 600 14px var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; }
+.ff input[type="number"]::placeholder { font-weight: 400; color: var(--faint); }
+.ff input:focus-visible, .ff select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.seg.grades button { font-weight: 600; }
+
+/* ---------------------------------------------------------------- the Table tab */
+.table-count { font-size: 14px; line-height: 1.5; }
+.table-wrap { overflow-x: auto; border-top: var(--rule); }
+table.view-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.view-table th, table.view-table td { padding: 6px 4px; border-bottom: 1px solid var(--paper-2); text-align: right; white-space: nowrap; }
+table.view-table th:first-child { text-align: left; padding-left: 0; }
+table.view-table thead th { position: sticky; top: 0; background: var(--card); font-weight: 600; color: var(--muted); font-size: 11.5px; }
+table.view-table thead button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; cursor: pointer; }
+table.view-table thead th[aria-sort="ascending"] button, table.view-table thead th[aria-sort="descending"] button { color: var(--ink); }
+table.view-table thead i { font-style: normal; margin-left: 2px; }
+table.view-table tbody th button { border: 0; background: none; padding: 2px 0; font: 12px var(--mono); color: var(--water);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+table.view-table tbody tr:hover { background: var(--paper); }
+table.view-table tbody tr.on { background: var(--paper-2); box-shadow: inset 3px 0 0 var(--ink); }
 .storm-picks .label { margin-right: 2px; }
 .storm-picks button {
   border: var(--rule-soft); border-radius: var(--radius); background: var(--card); padding: 4px 9px; font: 600 13px var(--sans);

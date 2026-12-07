@@ -77,8 +77,8 @@ export function viewTooLarge(view) {
 // What the dialog says above the code
 export function sayHtml(kind, show) {
   const what = kind === "depression" ? "This code recomputes this depression" : "This code reruns this storm";
-  const filter = kind === "storm" && show === "undrained"
-    ? "<p class=\"note\">It counts every depression; the map's counts leave out the likely drained ones you have hidden.</p>" : "";
+  const filter = kind === "storm" && show !== "all"
+    ? "<p class=\"note\">It counts every depression; the map's counts leave out the depressions your filters hide.</p>" : "";
   const count = kind === "storm" ? " and counts the depressions whose lowest point is in the view" : "";
   return `<p>${what} from public data with h3-lowpoints ${LIBRARY}, the open-source library behind this map${count}. It runs on your computer: install Python 3.10 or later, then the library as on the first line.</p>
     ${filter}
