@@ -11,8 +11,8 @@ of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the
 ## The layout
 
 - **The cover.** Opening the explorer's plain address shows a cover first: what the map is, what
-  you can find out, how to use it and what it is not. From there: **Open the map**, a guided tour
-  of New York City or Austin, or the one-minute guide. A link to a place, a depression, a storm or
+  you can find out, how to use it and what it is not. From there: **Open the map** (or the close
+  cross in its corner, or Escape), a guided tour of New York City or Austin, or the one-minute guide. A link to a place, a depression, a storm or
   a tour opens the map directly. "Don't show this cover again on this device" keeps it away on
   that browser (stored in the browser only).
 - **The sidebar** (on the left; on a phone, a sheet that slides up from the bottom) has the name, the

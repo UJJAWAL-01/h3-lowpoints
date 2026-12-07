@@ -156,8 +156,14 @@ try {
       await page.goto(`${base}#map=12/29.76/-95.37`, { waitUntil: "domcontentloaded" }); await page.reload({ waitUntil: "domcontentloaded" });
       await new Promise((r) => setTimeout(r, 1500));
       const linkSkips = await page.evaluate(() => !document.getElementById("cover").open);
+      // the close cross closes it too
+      await page.goto(base, { waitUntil: "domcontentloaded" }); await page.evaluate(() => { history.replaceState(null, "", location.pathname); }); await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.getElementById("cover").open, { timeout: 30000 });
+      const crossShown = await page.evaluate(() => { const r = document.getElementById("cover-x").getBoundingClientRect(); return r.width >= 40 && r.top >= 0 && r.right <= innerWidth; });
+      await page.click("#cover-x"); await new Promise((r) => setTimeout(r, 400));
+      const crossCloses = await page.evaluate(() => !document.getElementById("cover").open);
       await page.evaluate(() => localStorage.setItem("lowpoints.cover", "off"));
-      return { coverShown: shown, coverCount: count, coverFits: fits, closesToMap: closes, linkSkipsCover: linkSkips };
+      return { coverShown: shown, coverCount: count, coverFits: fits, closesToMap: closes, linkSkipsCover: linkSkips, crossShown, crossCloses };
     } });
   }
   await run("desktop_disclaimer", { width: 1440, height: 900, act: async (page) => {

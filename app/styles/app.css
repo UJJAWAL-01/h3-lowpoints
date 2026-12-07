@@ -407,6 +407,8 @@ table.evidence td:last-child { white-space: nowrap; font-weight: 500; }
 
 /* ---------------------------------------------------------------- the cover: what this is, before the map */
 dialog.cover { width: min(840px, calc(100vw - 32px)); }
+/* a plain close cross, top right, always in view (it sits outside the scrolling part) */
+.cover-x { position: absolute; z-index: 2; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 6px; color: var(--ink); }
 dialog.cover::backdrop { background: rgba(18, 21, 19, .45); }
 .cover .inner { padding: 30px 34px 24px; gap: 16px; }
 .cover-mark { font: italic 400 50px/1 var(--serif); margin: 0; }
