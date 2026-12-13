@@ -24,7 +24,7 @@ function hoverLayers(id, source, before) {
 export const SHARE = { breaks: [0.0025, 0.005, 0.01, 0.025, 0.05, 0.1],
   labels: ["0", "0.25", "0.5", "1", "2.5", "5", "10%+"] };
 // Zoomed in: how deep water stands at the cell's deepest point when its depression is full (m)
-export const DEPTH = { breaks: [0.25, 0.5, 1, 2, 4, 8], labelsM: ["0", "0.25", "0.5", "1", "2", "4", "8+"],
+export const DEPTH = { breaks: DEPTH_BREAKS, labelsM: ["0", "0.25", "0.5", "1", "2", "4", "8+"],
   labelsFt: ["0", "0.8", "1.6", "3.3", "6.6", "13", "26+"] };
 
 const step = (prop, b, c = RAMP) => ["step", ["get", prop], c[0], b[0], c[1], b[1], c[2], b[2], c[3], b[3], c[4], b[4], c[5], b[5], c[6]];
@@ -212,7 +212,8 @@ export function evidenceLegendHtml(colour, zoomedOut) {
     const ramp = colour === "grade" ? INK : BLUE;
     return `<div class="legend" aria-label="${E.share.title}"><span class="label">${E.share.title}</span>
       <div class="ramp">${ramp.map((c) => `<span style="background:${c}"></span>`).join("")}</div>
-      <div class="ramp-labels">${E.share.labels.map((l) => `<span>${l}</span>`).join("")}</div></div>`;
+      <div class="ramp-labels">${E.share.labels.map((l) => `<span>${l}</span>`).join("")}</div>
+      <p class="key-none"><i style="background:${NONE}" aria-hidden="true"></i>No depression here has evidence</p></div>`;
   }
   return `<div class="legend classes" aria-label="${E.title}"><span class="label">${E.title}</span><ul>
     ${E.classes.map(([c, l]) => `<li><i style="background:${c}" aria-hidden="true"></i>${l}</li>`).join("")}

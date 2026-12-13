@@ -42,7 +42,9 @@ of any kind. See [Accuracy and limits](limitations.md) and the disclaimer in the
 
 The map is drawn on [H3](concepts.md) hexagons. The level (H3 resolution) follows the zoom, or you
 choose it under Level in the Layers tab: Auto, Country (levels 4 to 6, chosen by the zoom), Region
-(8), City (9) or Street (10).
+(8), City (9) or Street (10). Choosing a level of the other scale zooms the map there. A chosen
+level holds while you zoom within its scale (country, or city and street) and gives way to Auto
+when you zoom to the other.
 
 | Levels | Each hexagon shows |
 |---|---|
@@ -70,7 +72,8 @@ what satellites saw and by the confidence grade (dataset 0.4,
 | Grade | A, B, C or D | Share graded A or B |
 
 About 1% of depressions have no evidence (they were not found exactly the same in the run that
-collected it) and are drawn pale. The 3D views keep the depth colours.
+collected it) and are drawn pale; zoomed out, so is a hexagon where none of the depressions has
+evidence, as the legend says. The 3D views keep the depth colours.
 
 ## A depression
 
@@ -409,11 +412,12 @@ Every check below runs in a real browser (headless Chrome) against the same data
 | Evidence = dataset 0.4 for every depression (`evidence.py check`) and in the browser for 70 of every kind; grade A or B only leaves no other depression; overview counts = national totals; colour switch, link and legend | `app/tools/evidence.py`, `evidence_test.mjs` with `evidence_cases.py` |
 | 3D heights = depth × factor; views keep the selection and storm | `app/tools/view3d_test.mjs` |
 | Levels while zooming; overview columns only at overview levels | `app/tools/zoom_test.mjs` |
+| The level buttons: Auto follows the zoom, every hexagon drawn is of the level shown, a pinned level holds and gives way as described; the legends: every label is its break (feet converted as shown), and every hexagon on screen, in every colouring, is drawn in the legend's colour for its value | `app/tools/legend_test.mjs` |
 | Abuse while a storm plays (spam, map moves, views, phone, soak) | `app/tools/storm_stress.mjs` |
 | Evidence text = the evidence page (every number) | `tests/test_docs.py` |
 | "Do this in Python" snippets = the map | `app/tools/python_check.py` |
 | Tours: every chapter, caption and control, phone, reduced motion | `app/tools/tour_test.mjs` |
-| The app in general: errors, links, keyboard, accessibility (axe), the cover | `app/tools/ui_test.mjs`, `stress_test.mjs` |
+| The app in general: errors, links, keyboard, accessibility (axe), the cover; the depressions still draw when the street map's host fails or never answers | `app/tools/ui_test.mjs`, `stress_test.mjs` |
 | Nothing in the sidebar is wider than its box or cut, at four window widths | `app/tools/panel_fit.mjs` |
 | The shorter text hides nothing: every caveat of the earlier panels can still be read (a fixed list); a place card has at most 40 words above its folding sections; the "not a flood map" line is on screen in every tab, computer and phone | `app/tools/caveat_audit.mjs` |
 | Filters keep exactly the depressions an independent Python reference keeps (3 cities, 18 filters); filter keys read back to themselves; the downloads have one row per depression in view (= the storm's count) and every value equals the place card's; the table is built in under 200 ms; the Table tab and filters pass axe | `app/tools/gis_test.mjs` with `filter_ref.py` |

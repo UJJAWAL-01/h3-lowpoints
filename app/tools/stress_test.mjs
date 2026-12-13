@@ -167,20 +167,31 @@ try {
     return { toast, ...s, consoleErrorsAreNetworkOnly: errors.every((e) => /Failed to load|ERR_CONNECTION|net::/i.test(e)) };
   });
 
-  // 7. the street map blocked: hexagons still drawn, a message shown
-  await scenario("07_basemap_blocked", async (page) => {
-    await page.setRequestInterception(true);
-    page.on("request", (r) => (/explorer-basemap|xet-bridge/.test(r.url()) ? r.abort() : r.continue()));
+  // 7. the street map blocked, and 7b. its host never answers (a firewall that drops it): the
+  // hexagons still draw. Only the street map's requests are caught (CDP Fetch with a URL pattern):
+  // puppeteer's request interception catches every request and can stall the data worker's, which
+  // made 7 fail now and then for reasons of the test. Until phase 8.5 the app drew nothing in 7b.
+  async function basemapFails(page, mode) {
+    const cdp = await page.createCDPSession();
+    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*explorer-basemap*" }, { urlPattern: "*xet-bridge*" }] });
+    cdp.on("Fetch.requestPaused", (e) => { if (mode === "blocked") cdp.send("Fetch.failRequest", { requestId: e.requestId, errorReason: "Failed" }).catch(() => {}); });
+    const open = new Set();
+    page.on("request", (r) => open.add(r.url()));
+    for (const ev of ["requestfinished", "requestfailed"]) page.on(ev, (r) => open.delete(r.url()));
     await page.setViewport({ width: 1440, height: 900 });
     await page.evaluateOnNewDocument(() => { try { localStorage.setItem("lowpoints.cover", "off"); } catch {} });
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__lowpoints && window.__lowpoints.state.overviewKey, { timeout: 60000 }).catch(() => {});
-    await sleep(2000);
-    const r = await page.evaluate(() => ({ overviewDrawn: !!window.__lowpoints.state.overviewKey,
-      hexagonsRendered: window.__lowpoints.map.queryRenderedFeatures({ layers: ["overview-fill"] }).length,
-      toast: document.getElementById("toast").innerText }));
-    return { ...r, ok: r.overviewDrawn && r.hexagonsRendered > 0 };
-  });
+    await sleep(1500);
+    const r = await page.evaluate(() => { const L = window.__lowpoints; return { overviewDrawn: !!L?.state.overviewKey,
+      hexagonsRendered: L ? L.map.queryRenderedFeatures({ layers: ["overview-fill"] }).length : 0,
+      res: L?.state.res ?? null, loading: L?.state.loading ?? null, toast: document.getElementById("toast").innerText }; });
+    const ok = r.overviewDrawn && r.hexagonsRendered > 0;
+    // when it fails: what was still open (the basemap's own request is expected in 7b)
+    return { ...r, ...(ok ? {} : { open: [...open].map((u) => u.slice(0, 120)) }), ok };
+  }
+  await scenario("07_basemap_blocked", (page) => basemapFails(page, "blocked"));
+  await scenario("07b_basemap_hangs", (page) => basemapFails(page, "hangs"));
 
   // 8. a missing overview file: a message, no crash
   await scenario("08_overview_missing", async (page) => {
@@ -238,11 +249,12 @@ try {
       await sleep(120);
     }
     await settle(page, 120000);
-    const a = await state(page);
+    const a = { ...(await state(page)), pinned: await page.evaluate(() => window.__lowpoints.state.pinned) };
     await page.evaluate(() => window.__lowpoints.map.jumpTo({ zoom: 4 }));
     await settle(page);
-    const b = await state(page);
-    return { afterButtons: a, afterZoomOut: b, pinned: await page.evaluate(() => window.__lowpoints.state.pinned) };
+    const b = { ...(await state(page)), pinned: await page.evaluate(() => window.__lowpoints.state.pinned) };
+    // the last press (Region) holds; zooming out to the country gives way to Auto
+    return { afterButtons: a, afterZoomOut: b, ok: a.res === 8 && a.pinned === 8 && b.res === 4 && b.pinned === null };
   });
 
   // 12. units switched while a depression is open

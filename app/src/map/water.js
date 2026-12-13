@@ -13,7 +13,7 @@ import { DEFAULT_EXAGGERATION, SHARE_CAP, SHARE_M_PER_PCT } from "./heights.js";
 // Classes: street scale, water depth (m); city scale, share of the hexagon under water
 export const WATER = {
   depth: { breaks: [0.05, 0.25, 0.5, 1, 2], labelsM: ["0", "0.05", "0.25", "0.5", "1", "2+"],
-    labelsFt: ["0", "0.2", "0.8", "1.6", "3.3", "6.6+"] },
+    labelsFt: ["0", "0.16", "0.8", "1.6", "3.3", "6.6+"] },
   share: { breaks: [0.0025, 0.01, 0.025, 0.05, 0.1], labels: ["0", "0.25", "1", "2.5", "5", "10%+"] },
   colours: ["#c9d5f1", "#a0b4e5", "#7491d6", "#4d6ec4", "#2c4fa6", "#163780"],
 };

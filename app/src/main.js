@@ -109,10 +109,12 @@ map.on("error", (e) => {
   }
 });
 
-// Start on "load", or as soon as the style is ready: when the street map's host fails, "load" may
-// never fire, and the depressions must still draw.
+// Start as soon as the style is set up ("style.load"), without waiting for the street map's data:
+// when its host fails or never answers, "load" may never fire (and isStyleLoaded stays false),
+// and the depressions must still draw. "load" and the watch are fallbacks.
 let started = false;
 const startWatch = setInterval(() => { if (started) clearInterval(startWatch); else if (map.isStyleLoaded()) start(); }, 400);
+map.once("style.load", start);
 map.on("load", start);
 async function start() {
   if (started) return;
@@ -140,8 +142,10 @@ const whenReady = new Promise((r) => { mapReady = r; });
 
 let moveTimer = 0;
 map.on("moveend", () => { clearTimeout(moveTimer); moveTimer = setTimeout(() => { refresh(); renderTable(); }, 120); });
-map.on("zoom", () => {
-  if (state.pinned != null && isDetail(state.pinned) !== isDetail(autoRes(map.getZoom()))) state.pinned = null;
+// a pinned level gives way to Auto when the zoom crosses to the other scale, except during the zoom
+// its own button started (tagged with the level, so a zoom started by an earlier press does not count)
+map.on("zoom", (e) => {
+  if (state.pinned != null && e.levelPin !== state.pinned && isDetail(state.pinned) !== isDetail(autoRes(map.getZoom()))) state.pinned = null;
   const want = targetRes();
   if (want !== state.res && (isDetail(want) !== isDetail(state.res) || Math.abs(want - state.res) >= 1)) {
     clearTimeout(moveTimer); moveTimer = setTimeout(refresh, 60);
@@ -211,6 +215,7 @@ async function drawOverview(res) {
 async function drawDetail(res) {
   const regions = await client.call("regionsIn", box());
   const want = new Set(regions);
+  wanted = want;
   // keep the overview under the hexagons until the first pack has arrived
   let shown = 0;
   for (const [r, lvl] of state.regions) {
@@ -233,6 +238,7 @@ async function drawDetail(res) {
       views.drewPack(r, out.fc);
       setVisible(map, [`pk-${r}-fill`, `pk-${r}-line`, `pk-${r}-halo`, `pk-${r}-hover`], true);
       state.regions.set(r, res);
+      if (want !== wanted) prune();                // arrived after a newer refresh took over
       setVisible(map, OVERVIEW_LAYERS, false);
       if (!performance.getEntriesByName("lowpoints:first-pack").length) map.once("idle", () => performance.mark("lowpoints:first-pack"));
     } catch (e) {
@@ -240,7 +246,7 @@ async function drawDetail(res) {
     } finally { busy(-1); }
   }));
   await Promise.race([loads, superseded]);
-  prune(want);
+  prune();
 }
 
 const OVERVIEW_LAYERS = ["overview-fill", "overview-line", "overview-halo", "overview-hover", "overview-col"];
@@ -330,15 +336,16 @@ function setColour(colour) {
     flooded: "Shaded by radar flood maps, 2015-2025", grade: "Shaded by confidence grade" }[colour]);
 }
 
-function prune(want) {
+// Drop packs the latest view does not need, oldest first, down to MAX_REGION_SOURCES. Also run when a
+// pack of an abandoned refresh arrives late, so it cannot stay on the map past the limit.
+let wanted = new Set();
+function prune() {
   if (state.regions.size <= MAX_REGION_SOURCES) return;
-  const c = map.getCenter();
-  const far = [...state.regions.keys()].filter((r) => !want.has(r));
+  const far = [...state.regions.keys()].filter((r) => !wanted.has(r));
   for (const r of far.slice(0, state.regions.size - MAX_REGION_SOURCES)) {
     removePackLayers(map, r);
     state.regions.delete(r);
   }
-  void c;
 }
 
 function busy(d) {
@@ -770,11 +777,11 @@ $("levels").addEventListener("click", (e) => {
   const v = b.dataset.level === "auto" ? null : b.dataset.level === "country" ? "country" : Number(b.dataset.level);
   state.pinned = v;
   const detailNow = isDetail(autoRes(map.getZoom()));
-  if (v === "country" && detailNow) map.easeTo({ zoom: DETAIL_ZOOM - 1, duration: reduced() ? 0 : 700 });
-  else if (typeof v === "number" && !detailNow) {
-    const z = Math.max(DETAIL_ZOOM + 0.6, AUTO_LEVELS.find((l) => l.res === v).below - 1);
-    map.easeTo({ zoom: z, duration: reduced() ? 0 : 700 });
-  } else refresh();
+  // a level on the other scale zooms there; the pin holds while that zoom runs
+  const zoomTo = (zoom) => map.easeTo({ zoom, duration: reduced() ? 0 : 700 }, { levelPin: v });
+  if (v === "country" && detailNow) zoomTo(DETAIL_ZOOM - 1);
+  else if (typeof v === "number" && !detailNow) zoomTo(Math.max(DETAIL_ZOOM + 0.6, AUTO_LEVELS.find((l) => l.res === v).below - 1));
+  else refresh();
   renderLevels();
 });
 

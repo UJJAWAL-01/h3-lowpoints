@@ -35,21 +35,3 @@ export function parsePack(bytes) {
   }
   return { header, format: version, ...arrays, n: arrays.id.length };
 }
-
-// One pack from the combined file by a range request; `fetchRange(url, start, length)` returns bytes.
-export async function loadPack(index, region, baseUrl, fetchRange) {
-  const entry = index.packs[region];
-  if (!entry) return null;
-  const [offset, length] = entry;
-  const bytes = await fetchRange(`${baseUrl}/${index.file}`, offset, length);
-  return parsePack(await gunzip(bytes));
-}
-
-export async function httpRange(url, start, length) {
-  const r = await fetch(url, { headers: { Range: `bytes=${start}-${start + length - 1}` } });
-  if (r.status !== 206 && r.status !== 200) throw new Error(`HTTP ${r.status} for ${url}`);
-  const all = new Uint8Array(await r.arrayBuffer());
-  if (r.status === 200) return all.subarray(start, start + length);   // server ignored the range
-  if (all.length !== length) throw new Error(`expected ${length} bytes, got ${all.length}`);
-  return all;
-}
